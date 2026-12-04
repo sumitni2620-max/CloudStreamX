@@ -1,0 +1,201 @@
+{
+  "nav": {
+    "home": "Главная",
+    "cloud": "Облачные диски",
+    "settings": "Настройки",
+    "plugins": "Плагины"
+  },
+  "home": {
+    "welcome": "Добро пожаловать в CloudStreamX",
+    "description": "Смотрите любимые фильмы и сериалы из разных источников в одном месте.",
+    "searchPlaceholder": "Поиск фильмов, сериалов и документальных фильмов...",
+    "trendingSeries": "В тренде",
+    "popularSeries": "Популярное",
+    "topRatedSeries": "Лучшее",
+    "networkSeries": "Network Series",
+    "continueWatching": "Продолжить просмотр",
+    "noContinueWatching": "You haven't started watching any series yet. Start exploring and enjoy your favorite shows!",
+    "favorites": "Избранное",
+    "noFavorites": "You haven't added any series to your favorites yet. Browse and add your favorite shows to keep them handy!"
+  },
+  "footer": {
+    "copyright": "© 2024 Kinnema. All rights reserved.",
+    "privacy": "Privacy",
+    "terms": "Terms of Service",
+    "help": "Help Center"
+  },
+  "common": {
+    "error": "Ошибка",
+    "loading": "Загрузка...",
+    "cancel": "Отмена",
+    "save": "Сохранить",
+    "delete": "Удалить",
+    "edit": "Изменить",
+    "add": "Добавить",
+    "remove": "Удалить",
+    "search": "Поиск",
+    "filter": "Фильтр",
+    "sort": "Сортировка",
+    "next": "Далее",
+    "previous": "Назад",
+    "back": "Назад",
+    "play": "Воспроизвести",
+    "season": "Сезон",
+    "episode": "Серия",
+    "continue": "Продолжить"
+  },
+  "settings": {
+    "title": "Настройки",
+    "description": "Управление параметрами приложения.",
+    "app": "Приложение",
+    "hardware": "Аппаратное ускорение",
+    "language": "Язык",
+    "plugins": "Плагины",
+    "updates": "Обновления",
+    "subtitles": "Субтитры",
+    "sync": "Синхронизация",
+    "experimental": "Экспериментальные функции"
+  },
+  "sync": {
+    "key_copied": "Sync Key Copied",
+    "key_copied_description": "The sync key has been copied to your clipboard.",
+    "settings": "Sync Settings",
+    "settings_description": "Manage device synchronization and data sharing",
+    "status": "Sync Status",
+    "status_description": "Current synchronization state and connection status",
+    "enable": "Enable Sync",
+    "enable_description": "Turn on device synchronization",
+    "nostr_network": "Nostr Network",
+    "webrtc": "WebRTC Direct",
+    "identity": "Sync Identity",
+    "setup": "Setup Sync",
+    "copy": "Copy",
+    "reset": "Reset",
+    "data_collections": "Data Collections",
+    "data_collections_description": "Choose which data to synchronize across devices",
+    "connected_devices": "Connected Devices",
+    "connected_devices_description": "Devices currently synchronized with this account",
+    "nostr_relays": "Nostr Relays",
+    "nostr_relays_description": "Configure relay servers for synchronization",
+    "add_relay": "Add Relay",
+    "add_new_relay": "Add New Relay",
+    "add_new_relay_description": "Enter the WebSocket URL of the Nostr relay you want to add. The URL should start with wss:// or ws://",
+    "relay_url": "Relay URL",
+    "invalid_websocket_url": "Please enter a valid WebSocket URL (wss:// or ws://)",
+    "no_relays_configured": "No relays configured. Add a relay to start synchronizing data.",
+    "relay_configuration_note": "Note",
+    "relay_configuration_note_description": "Changes to relay configuration will take effect the next time sync is restarted. Some relays may have rate limits or require authentication.",
+    "title": "Sync Your Devices",
+    "description": "Scan the QR code with your other device to establish a secure peer-to-peer connection",
+    "generate_new": "Generate New",
+    "import_existing": "Import Existing",
+    "import_mnemonic_key": "Import Mnemonic Key",
+    "import_mnemonic_key_description": "Paste your existing mnemonic key to sync with your other devices",
+    "mnemonic_key": "Mnemonic Key",
+    "mnemonic_key_placeholder": "Enter your 12-word mnemonic key...",
+    "import_and_generate_qr": "Import & Generate QR",
+    "connection_code": "Connection Code",
+    "scan_qr_code_description": "This code expires in 5 minutes for security",
+    "or_enter_mnemonic_key": "Or use the following code",
+    "works_with_devices": "Works with phones, tablets, and computers",
+    "generating": "Generating",
+    "new_code": "New Code",
+    "end_to_end_encrypted": "End-to-end encrypted",
+    "trouble_connecting": "Having trouble? Make sure both devices are connected to the internet and the app is updated to the latest version.",
+    "disabled": "Sync Disabled",
+    "syncing": "Syncing...",
+    "enabled": "Sync Enabled",
+    "last_synced": "Last synced"
+  },
+  "series": {
+    "networkSeries": "Network Series",
+    "originalSeries": "original series"
+  },
+  "search": {
+    "placeholder": "Search for movies, series and documentaries...",
+    "noResults": "No search results found."
+  },
+  "watch": {
+    "seriesNotFound": "Series not found"
+  },
+  "providers": {
+    "title": "Sources",
+    "description": "You can watch the series using the sources below, just click on any of them.",
+    "searchingVideo": "Searching for video...",
+    "waiting": "Waiting...",
+    "failedToLoad": "Failed to load video",
+    "videoFound": "Video found"
+  },
+  "plugins": {
+    "managerTitle": "Plugin Manager",
+    "urlPlaceholder": "Plugin URL",
+    "addPlugin": "Add Plugin",
+    "adding": "Adding...",
+    "addError": "Error occurred while adding plugin",
+    "updating": "Updating...",
+    "updateAll": "Update All Plugins",
+    "update": "Update",
+    "noPlugins": "No plugins found",
+    "status": "Plugin Status",
+    "actions": "Actions",
+    "remove": "Remove",
+    "type": "Type",
+    "typeLocal": "Built-in",
+    "typeRemote": "Remote",
+    "localPluginNotEditable": "Built-in plugin - cannot be edited"
+  },
+  "favorites": {
+    "removeError": "Error occurred while removing from favorites",
+    "added": "Added to favorites",
+    "addError": "Error occurred while adding to favorites",
+    "addToFavorites": "Add to favorites"
+  },
+  "waitPeers": {
+    "joiningRoom": "Joining room",
+    "pleaseWait": "Please wait while connecting to the room",
+    "waitingPeers": "Waiting for other peers...",
+    "mayTakeTime": "This may take some time, please don't close the window."
+  },
+  "language": {
+    "description": "Выберите предпочитаемый язык приложения",
+    "selectLanguage": "Выбрать язык",
+    "currentLanguage": "Текущий язык",
+    "restartNote": "Изменения применяются немедленно"
+  },
+  "experimental": {
+    "title": "Experimental Features",
+    "description": "Try out new features before they're fully released",
+    "warning": {
+      "title": "Experimental Features Warning",
+      "description": "These features are experimental and may be unstable, incomplete, or subject to change. Use them at your own risk and expect potential issues."
+    },
+    "status": {
+      "enabled": "Enabled",
+      "disabled": "Disabled",
+      "nativeOnly": "Native Only"
+    },
+    "error": {
+      "toggleFailed": "Failed to toggle feature",
+      "nativeOnly": "This feature is only available in the desktop application."
+    },
+    "info": {
+      "title": "About Experimental Features",
+      "description": "Experimental features help us test new functionality with early adopters. Your feedback is valuable in shaping these features before their full release."
+    },
+    "sync": {
+      "name": "Device Sync",
+      "warning": "This feature is experimental and may be unstable. Use with caution.",
+      "description": "Synchronize your data across multiple devices using P2P or Nostr protocols"
+    },
+    "watchTogether": {
+      "name": "Watch Together",
+      "warning": "This feature is experimental and may be unstable. Use with caution.",
+      "description": "Watch videos together with friends in real-time"
+    },
+    "subtitles": {
+      "name": "Subtitle Search",
+      "warning": "This feature is experimental and may be unstable. Use with caution.",
+      "description": "Automatically search and download subtitles for your videos"
+    }
+  }
+}

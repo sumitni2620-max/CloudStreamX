@@ -1,0 +1,201 @@
+{
+  "nav": {
+    "home": "Ana Sayfa",
+    "cloud": "Bulut Sürücüler",
+    "settings": "Ayarlar",
+    "plugins": "Eklentiler"
+  },
+  "home": {
+    "welcome": "Kinnema'ya Hoşgeldiniz",
+    "description": "Favori dizilerinizi ve belgesellerinizi çeşitli kaynaklardan tek bir yerde keşfedin ve izleyin.",
+    "searchPlaceholder": "Film, dizi ve belgesel ara...",
+    "trendingSeries": "Trend Olan Diziler",
+    "popularSeries": "Popüler Diziler",
+    "topRatedSeries": "En Çok Oy Alan Diziler",
+    "originalSeries": "Kinnema Orijinalleri",
+    "networkSeries": "Ağ Dizileri",
+    "continueWatching": "İzlemeye Devam Et",
+    "noContinueWatching": "Henüz herhangi bir dizi izlemeye başlamadınız. Keşfetmeye başlayın ve favori şovlarınızın keyfini çıkarın!",
+    "favorites": "Favoriler",
+    "noFavorites": "Henüz favorilerinize herhangi bir dizi eklemediniz. Göz atın ve favori şovlarınızı elinizin altında tutmak için ekleyin!"
+  },
+  "footer": {
+    "copyright": "© 2024 Kinnema. Tüm hakları saklıdır.",
+    "privacy": "Gizlilik",
+    "terms": "Kullanım Şartları",
+    "help": "Yardım Merkezi"
+  },
+  "common": {
+    "error": "Hata",
+    "loading": "Yükleniyor...",
+    "cancel": "İptal",
+    "save": "Kaydet",
+    "delete": "Sil",
+    "edit": "Düzenle",
+    "add": "Ekle",
+    "remove": "Kaldır",
+    "search": "Ara",
+    "filter": "Filtrele",
+    "sort": "Sırala",
+    "next": "Sonraki",
+    "previous": "Önceki",
+    "back": "Geri",
+    "play": "Oynat",
+    "season": "Sezon",
+    "episode": "Bölüm",
+    "continue": "Devam Et"
+  },
+  "settings": {
+    "title": "Ayarlar",
+    "description": "Uygulama tercihlerinizi yönetin.",
+    "app": "Uygulama",
+    "plugins": "Eklentiler",
+    "updates": "Güncellemeler",
+    "subtitles": "Altyazılar",
+    "sync": "Senkronizasyon",
+    "language": "Dil",
+    "experimental": "Deneysel Özellikler"
+  },
+  "sync": {
+    "key_copied": "Senkronizasyon Anahtarı Kopyalandı",
+    "key_copied_description": "Senkronizasyon anahtarı panonuza kopyalandı.",
+    "settings": "Senkronizasyon Ayarları",
+    "settings_description": "Cihaz senkronizasyonunu ve veri paylaşımını yönetin",
+    "status": "Senkronizasyon Durumu",
+    "status_description": "Mevcut senkronizasyon durumu ve bağlantı durumu",
+    "enable": "Senkronizasyonu Etkinleştir",
+    "enable_description": "Cihaz senkronizasyonunu aç",
+    "nostr_network": "Nostr Ağı",
+    "webrtc": "WebRTC Doğrudan",
+    "identity": "Senkronizasyon Kimliği",
+    "setup": "Senkronizasyonu Kur",
+    "copy": "Kopyala",
+    "reset": "Sıfırla",
+    "data_collections": "Veri Koleksiyonları",
+    "data_collections_description": "Cihazlar arasında hangi verilerin senkronize edileceğini seçin",
+    "connected_devices": "Bağlı Cihazlar",
+    "connected_devices_description": "Bu hesapla şu anda senkronize olan cihazlar",
+    "nostr_relays": "Nostr Relay'leri",
+    "nostr_relays_description": "Senkronizasyon için relay sunucularını yapılandırın",
+    "add_relay": "Relay Ekle",
+    "add_new_relay": "Yeni Relay Ekle",
+    "add_new_relay_description": "Eklemek istediğiniz Nostr relay'inin WebSocket URL'sini girin. URL wss:// veya ws:// ile başlamalıdır",
+    "relay_url": "Relay URL'si",
+    "invalid_websocket_url": "Lütfen geçerli bir WebSocket URL'si girin (wss:// veya ws://)",
+    "no_relays_configured": "Hiç relay yapılandırılmamış. Veri senkronize etmeye başlamak için bir relay ekleyin.",
+    "relay_configuration_note": "Not",
+    "relay_configuration_note_description": "Relay yapılandırma değişiklikleri bir sonraki senkronizasyon yeniden başlatıldığında etkili olacaktır. Bazı relay'ler hız sınırlaması uygulayabilir veya kimlik doğrulaması gerektirebilir.",
+    "title": "Cihazlarınızı Senkronize Edin",
+    "description": "Güvenli bir eşler arası bağlantı kurmak için QR kodunu diğer cihazınızla tarayın",
+    "generate_new": "Yeni Oluştur",
+    "import_existing": "Mevcut Olanı İçe Aktar",
+    "import_mnemonic_key": "Mnemonic Anahtarını İçe Aktar",
+    "import_mnemonic_key_description": "Diğer cihazlarınızla senkronize olmak için mevcut mnemonic anahtarınızı yapıştırın",
+    "mnemonic_key": "Mnemonic Anahtar",
+    "mnemonic_key_placeholder": "12 kelimelik mnemonic anahtarınızı girin...",
+    "import_and_generate_qr": "İçe Aktar & QR Oluştur",
+    "connection_code": "Bağlantı Kodu",
+    "scan_qr_code_description": "Bu kod güvenlik için 5 dakika içinde sona erer",
+    "or_enter_mnemonic_key": "Veya aşağıdaki kodu kullanın",
+    "works_with_devices": "Telefonlar, tabletler ve bilgisayarlarla çalışır",
+    "generating": "Oluşturuluyor",
+    "new_code": "Yeni Kod",
+    "end_to_end_encrypted": "Uçtan uca şifreli",
+    "trouble_connecting": "Sorun mu yaşıyorsunuz? Her iki cihazın da internete bağlı olduğundan ve uygulamanın güncel olduğundan emin olun.",
+    "disabled": "Senkronizasyon Devre Dışı",
+    "syncing": "Senkronize ediliyor...",
+    "enabled": "Senkronizasyon Etkin",
+    "last_synced": "Son senkronizasyon"
+  },
+  "series": {
+    "networkSeries": "Ağ Dizileri",
+    "originalSeries": "orijinal dizisi"
+  },
+  "search": {
+    "placeholder": "Film, dizi ve belgesel ara...",
+    "noResults": "Arama sonuç bulunamadı."
+  },
+  "watch": {
+    "seriesNotFound": "Dizi bulunamadı"
+  },
+  "providers": {
+    "title": "Kaynaklar",
+    "description": "Aşağıdaki kaynakları kullanarak dizi izleyebilirsiniz, herhangi birine tiklamanız yeterlidir.",
+    "searchingVideo": "Video aranıyor...",
+    "waiting": "Bekleniyor...",
+    "failedToLoad": "Video yüklenemedi",
+    "videoFound": "Video bulundu"
+  },
+  "plugins": {
+    "managerTitle": "Eklenti Yöneticisi",
+    "urlPlaceholder": "Eklenti URL'si",
+    "addPlugin": "Eklenti Ekle",
+    "adding": "Ekleniyor...",
+    "addError": "Eklenti eklenirken bir hata oluştu",
+    "updating": "Güncelleniyor...",
+    "updateAll": "Tüm Eklentileri Güncelle",
+    "update": "Güncelle",
+    "noPlugins": "Herhangi bir eklenti bulunamadı",
+    "status": "Eklenti Durumu",
+    "actions": "Aksiyonlar",
+    "remove": "Kaldır",
+    "type": "Tür",
+    "typeLocal": "Yerel",
+    "typeRemote": "Uzak",
+    "localPluginNotEditable": "Yerel eklenti - düzenlenemez"
+  },
+  "favorites": {
+    "removeError": "Favorilerden kaldırılırken bir hata oluştu",
+    "added": "Favorilere eklendi",
+    "addError": "Favorilere eklenirken bir hata oluştu",
+    "addToFavorites": "Favorilere ekle"
+  },
+  "waitPeers": {
+    "joiningRoom": "Odaya katılıyor",
+    "pleaseWait": "Lütfen odaya bağlanırken bekleyiniz",
+    "waitingPeers": "Diğer eşler bekleniyor...",
+    "mayTakeTime": "Bu biraz zaman alabilir, lütfen pencereyi kapatmayın."
+  },
+  "language": {
+    "description": "Uygulama için tercih ettiğiniz dili seçin",
+    "selectLanguage": "Dil Seçin",
+    "currentLanguage": "Mevcut dil",
+    "restartNote": "Değişiklikler hemen uygulanacaktır"
+  },
+  "experimental": {
+    "title": "Deneysel Özellikler",
+    "description": "Tam olarak yayınlanmadan önce yeni özellikleri deneyin",
+    "warning": {
+      "title": "Deneysel Özellikler Uyarısı",
+      "description": "Bu özellikler deneyseldir ve kararsız, eksik veya değişime tabi olabilir. Kendi riskinizle kullanın ve potansiyel sorunlar bekleyin."
+    },
+    "error": {
+      "toggleFailed": "Özellik durumu değiştirilemedi",
+      "nativeOnly": "Bu özellik yalnızca masaüstü uygulamasında mevcuttur."
+    },
+    "status": {
+      "enabled": "Etkin",
+      "disabled": "Devre Dışı",
+      "nativeOnly": "Uygulama İçi"
+    },
+    "info": {
+      "title": "Deneysel Özellikler Hakkında",
+      "description": "Deneysel özellikler, erken benimseyen kullanıcılarla yeni işlevselliği test etmemize yardımcı olur. Geri bildiriminiz, bu özelliklerin tam sürümünden önce şekillendirilmesinde değerlidir."
+    },
+    "sync": {
+      "name": "Cihaz Senkronizasyonu",
+      "warning": "Bu özellik deneyseldir ve kararsız olabilir. Dikkatli kullanın.",
+      "description": "Cihazlarınız arasında ayarlarınızı P2P veya Nostr protokolleri kullanarak senkronize edin"
+    },
+    "watchTogether": {
+      "name": "Birlikte İzle",
+      "warning": "Bu özellik deneyseldir ve kararsız olabilir. Dikkatli kullanın.",
+      "description": "Arkadaşlarınızla gerçek zamanlı olarak video izleyin"
+    },
+    "subtitles": {
+      "name": "Altyazı Arama",
+      "warning": "Bu özellik deneyseldir ve kararsız olabilir. Dikkatli kullanın.",
+      "description": "Videolarınız için otomatik olarak altyazı arayın ve indirin"
+    }
+  }
+}

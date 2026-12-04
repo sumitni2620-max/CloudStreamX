@@ -1,0 +1,95 @@
+{
+  "$schema": "http://json.schemastore.org/electron-builder",
+  "appId": "com.cloudstreamx.app",
+  "productName": "CloudStreamX",
+  "directories": {
+    "output": "dist-electron"
+  },
+  "files": [
+    "dist/**/*",
+    "electron/dist/**/*",
+    "server/**/*",
+    "public/icons/**/*",
+    "!electron/tsconfig.json",
+    "!electron/*.ts",
+    "!**/.env*",
+    "!**/cloud_metadata/**",
+    "!server/**/*.json",
+    "!server/**/*.conf",
+    {
+      "from": "./dist",
+      "filter": ["**/*"]
+    }
+  ],
+  "asarUnpack": [
+    "server/**/*",
+    "node_modules/@ffmpeg-installer/**",
+    "node_modules/@ffprobe-installer/**"
+  ],
+  "extraResources": [
+    {
+      "from": "public/icons",
+      "to": "icons"
+    },
+    {
+      "from": "../rclone/rclone.exe",
+      "to": "rclone/rclone.exe"
+    },
+    {
+      "from": "../node_modules/@ffmpeg-installer/win32-x64/ffmpeg.exe",
+      "to": "ffmpeg/ffmpeg.exe"
+    },
+    {
+      "from": "node_modules/@ffprobe-installer/win32-x64/ffprobe.exe",
+      "to": "ffmpeg/ffprobe.exe"
+    }
+  ],
+  "publish": {
+    "provider": "github",
+    "owner": "sumitni2620-max",
+    "repo": "CloudStreamX"
+  },
+  "mac": {
+    "category": "public.app-category.entertainment",
+    "icon": "public/icons/icon-512x512.png",
+    "target": [
+      {
+        "target": "dmg",
+        "arch": ["x64", "arm64"]
+      },
+      {
+        "target": "zip",
+        "arch": ["x64", "arm64"]
+      }
+    ]
+  },
+  "win": {
+    "icon": "public/icons/icon-256x256.png",
+    "target": [
+      {
+        "target": "nsis",
+        "arch": ["x64"]
+      },
+      {
+        "target": "portable",
+        "arch": ["x64"]
+      }
+    ]
+  },
+  "linux": {
+    "icon": "public/icons/icon-512x512.png",
+    "category": "AudioVideo",
+    "target": [
+      {
+        "target": "AppImage",
+        "arch": ["x64"]
+      }
+    ]
+  },
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true
+  }
+}

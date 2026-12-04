@@ -1,0 +1,26 @@
+# Dependencies & Build Outputs
+node_modules/
+frontend/node_modules/
+dist/
+frontend/dist/
+frontend/dist-electron/
+CloudPlayX-*-win-x64/
+*.zip
+*.log
+
+# Local Credentials, Tokens & Saved Metadata (NEVER COMMIT)
+cloud_metadata/
+rclone.conf
+.env
+frontend/.env
+.env.*
+*.local
+
+# Rclone & AList binaries / temp test files
+rclone/
+alist/
+alist-3.66.0/
+test_seek.mp4
+*.part
+.DS_Store
+Thumbs.db

@@ -1,0 +1,11 @@
+{
+  "name": "cloud-streaming-player",
+  "version": "1.0.0",
+  "scripts": {
+    "monitor": "node stream-monitor.cjs",
+    "dev": "npm --prefix frontend run dev"
+  },
+  "dependencies": {
+    "@ffmpeg-installer/ffmpeg": "^1.1.0"
+  }
+}
