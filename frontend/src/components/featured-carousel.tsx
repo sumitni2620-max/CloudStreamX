@@ -225,28 +225,84 @@ export function FeaturedCarousel() {
 
   const rawHeroMovies = combinedMovies.length === 0 ? [] : (enrichedHeroMovies.length > 0 ? enrichedHeroMovies : combinedMovies);
   const heroMovies = useMemo(() => {
-    const sorted = [...rawHeroMovies].sort((a, b) => Number(b.rating || 0) - Number(a.rating || 0));
-    const isAnimeItem = (m: ICloudMovie) => {
+    const getScore = (m: ICloudMovie) => Number(m.imdbRating || m.rating || 0);
+    const sorted = [...rawHeroMovies].sort((a, b) => getScore(b) - getScore(a));
+
+    const getCategory = (m: ICloudMovie): "anime" | "series" | "movie" => {
       const genres = (m.genre || []).map((g) => g.toLowerCase());
-      if (genres.some((g) => g === "anime" || g === "animation")) return true;
       const text = `${m.title || ""} ${m.sourceLabel || ""}`.toLowerCase();
-      return /\b(anime|doraemon|nobita|tokyo revengers|one piece|naruto|bleach|jujutsu|demon slayer|dragon ball|attack on titan|solo leveling|chainsaw man|s\d{1,2}e\d{1,3}|ep\s*\d+)\b/i.test(text);
+      if (
+        genres.some((g) => g === "anime" || g === "animation") ||
+        /\b(anime|doraemon|nobita|tokyo revengers|one piece|naruto|bleach|jujutsu|demon slayer|dragon ball|attack on titan|solo leveling|chainsaw man|fool night)\b/i.test(text)
+      ) {
+        return "anime";
+      }
+      if (
+        /\b(web\s*series|series|season\s*\d+|s\d{1,2}e\d{1,3}|ep\s*\d+|episode)\b/i.test(text)
+      ) {
+        return "series";
+      }
+      return "movie";
     };
 
-    const nonAnime = sorted.filter((m) => !isAnimeItem(m));
-    const anime = sorted.filter((m) => isAnimeItem(m));
+    const getBaseKey = (m: ICloudMovie) =>
+      (m.title || m.id || "")
+        .toLowerCase()
+        .replace(/\b(season\s*\d+|s\d{1,2}e\d{1,3}|ep\s*\d+|episode\s*\d+)\b.*$/i, "")
+        .replace(/[^a-z0-9]+/g, " ")
+        .trim();
+
+    // Deduplicate same show/anime episodes so each title appears at most once
+    const uniqueSorted: ICloudMovie[] = [];
+    const seenKeys = new Set<string>();
+    for (const m of sorted) {
+      const key = getBaseKey(m) || m.id;
+      if (seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      uniqueSorted.push(m);
+    }
+
+    const movies = uniqueSorted.filter((m) => getCategory(m) === "movie");
+    const series = uniqueSorted.filter((m) => getCategory(m) === "series");
+    const anime = uniqueSorted.filter((m) => getCategory(m) === "anime");
+
     const selected: ICloudMovie[] = [];
+    const pickedIds = new Set<string>();
+    const addPick = (item?: ICloudMovie) => {
+      if (!item || pickedIds.has(item.id) || selected.length >= 5) return false;
+      pickedIds.add(item.id);
+      selected.push(item);
+      return true;
+    };
 
-    // Include at most 1 anime hero banner and fill the rest with movies
-    if (anime.length > 0) {
-      selected.push(anime[0]);
-    }
-    for (const m of nonAnime) {
+    // 1. Guarantee top-rated pick from each available category (Movie, Web Series, Anime)
+    addPick(movies[0]);
+    addPick(series[0]);
+    addPick(anime[0]);
+
+    // 2. Fill remaining slots up to 5 by highest IMDb rating (capping anime & series at 2 when movies exist)
+    const remaining = uniqueSorted.filter((m) => !pickedIds.has(m.id));
+    let animeCount = selected.filter((m) => getCategory(m) === "anime").length;
+    let seriesCount = selected.filter((m) => getCategory(m) === "series").length;
+
+    for (const m of remaining) {
       if (selected.length >= 5) break;
-      selected.push(m);
+      const cat = getCategory(m);
+      if (cat === "anime" && animeCount >= 2 && movies.length + series.length >= 3) continue;
+      if (cat === "series" && seriesCount >= 2 && movies.length + anime.length >= 3) continue;
+      if (addPick(m)) {
+        if (cat === "anime") animeCount++;
+        if (cat === "series") seriesCount++;
+      }
     }
 
-    return selected.sort((a, b) => Number(b.rating || 0) - Number(a.rating || 0));
+    // Fallback: if still < 5 and more unique items exist, fill with top-rated remaining
+    for (const m of remaining) {
+      if (selected.length >= 5) break;
+      addPick(m);
+    }
+
+    return selected.sort((a, b) => getScore(b) - getScore(a));
   }, [rawHeroMovies]);
 
   // 5. Track current slide for indicators & dots
