@@ -3,6 +3,7 @@ import { Header } from "@/components/Header";
 import { WindowsTitlebar } from "@/components/WindowsTitlebar";
 import { StartupSplash } from "@/components/StartupSplash";
 import { CloudCinemaPlayerModal } from "@/components/CloudCinemaPlayerModal";
+import { UpdatePromptModal } from "@/components/UpdatePromptModal";
 import { Loading } from "@/components/Loading";
 import { Providers } from "@/providers";
 import { QueryClient } from "@tanstack/react-query";
@@ -35,6 +36,7 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
             </div>
             <Footer />
             <CloudCinemaPlayerModal />
+            <UpdatePromptModal />
           </div>
         </div>
       </Providers>

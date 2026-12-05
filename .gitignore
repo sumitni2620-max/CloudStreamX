@@ -20,6 +20,7 @@ frontend/.env
 rclone/
 alist/
 alist-3.66.0/
+agent-desktop/
 test_seek.mp4
 *.part
 .DS_Store

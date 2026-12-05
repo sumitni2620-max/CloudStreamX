@@ -8,10 +8,11 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { useExperimentalStore } from "@/lib/stores/experimental.store";
+import { useUpdateStore } from "@/lib/stores/update.store";
 import { ExperimentalFeature } from "@/lib/types/experiementalFeatures";
 import { isNativePlatform } from "@/lib/utils/native";
 import { Link } from "@tanstack/react-router";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Sparkles, RefreshCw } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -103,6 +104,9 @@ export default function AppSettingsFeature() {
       return setting;
     });
   }, [menuEntriesBasedOnFeature]);
+  const { availableUpdate, downloadedUpdate, reopenPopup } = useUpdateStore();
+  const pendingUpdate = downloadedUpdate || availableUpdate;
+
   return (
     <Card className="w-full max-w-md mx-auto my-8 md:my-12">
       <CardHeader className="text-center">
@@ -112,6 +116,38 @@ export default function AppSettingsFeature() {
         <CardDescription>{t("settings.description")}</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-6">
+        {pendingUpdate && (
+          <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-4 flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <img
+                  src="/icons/icon-256x256.png"
+                  alt="CloudStreamX"
+                  className="w-8 h-8 rounded-lg border border-emerald-400/40"
+                />
+                <div>
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-300">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Update Available: v{pendingUpdate.version}</span>
+                  </div>
+                  <p className="text-[11px] text-zinc-400">
+                    {downloadedUpdate
+                      ? "Ready to install & restart"
+                      : "Downloading in background..."}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={reopenPopup}
+                className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0"
+              >
+                <RefreshCw className="w-3 h-3" />
+                <span>{downloadedUpdate ? "Update" : "View"}</span>
+              </button>
+            </div>
+          </div>
+        )}
         {settingsWithFeatures.map((setting) => (
           <div className="grid gap-4" key={setting.name}>
             <h3 className="text-lg font-semibold">
@@ -137,6 +173,11 @@ export default function AppSettingsFeature() {
                           ? t(subMenu.translationKey)
                           : subMenu.name}
                       </span>
+                      {subMenu.href === "updates" && pendingUpdate && (
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[10px] font-bold">
+                          v{pendingUpdate.version}
+                        </span>
+                      )}
                     </div>
                     <ChevronRight className="w-4 h-4" />
                   </Button>

@@ -24,7 +24,113 @@ import { marked } from "marked";
 import { Suspense, useEffect, useState } from "react";
 import { compare } from "semver";
 
+import { useUpdateStore } from "@/lib/stores/update.store";
+import { RefreshCw, Sparkles } from "lucide-react";
+
 export default function AppUpdatesFeature() {
+  const isElectronDesktop =
+    typeof window !== "undefined" && Boolean((window as any).electronAPI);
+  const {
+    currentVersion,
+    availableUpdate,
+    downloadedUpdate,
+    checking,
+    setChecking,
+    setAvailableUpdate,
+    setDownloadedUpdate,
+    setCurrentVersion,
+  } = useUpdateStore();
+
+  if (isElectronDesktop) {
+    const activeUpdate = downloadedUpdate || availableUpdate;
+    const handleCheckUpdates = async () => {
+      const api = (window as any).electronAPI;
+      if (!api?.invoke) return;
+      setChecking(true);
+      try {
+        const state = await api.invoke("app:check-update");
+        if (state?.currentVersion) setCurrentVersion(state.currentVersion);
+        if (state?.available) setAvailableUpdate(state.available);
+        if (state?.downloaded) setDownloadedUpdate(state.downloaded);
+      } catch {}
+      setChecking(false);
+    };
+
+    const handleInstall = () => {
+      const api = (window as any).electronAPI;
+      api?.invoke?.("app:install-update").catch(() => {});
+    };
+
+    return (
+      <Card className="w-full max-w-md mx-auto my-8 md:my-12 border-zinc-800 bg-zinc-950">
+        <CardHeader className="text-center">
+          <div className="flex justify-center mb-3">
+            <img
+              src="/icons/icon-256x256.png"
+              alt="CloudStreamX"
+              className="w-14 h-14 rounded-2xl border border-emerald-500/30 shadow-lg"
+            />
+          </div>
+          <CardTitle className="text-2xl font-bold">CloudStreamX Updates</CardTitle>
+          <CardDescription>
+            Automatic desktop updates via GitHub Releases.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4">
+          <div className="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-3 text-sm">
+            <span className="text-zinc-400">Installed Version</span>
+            <span className="font-bold text-emerald-400">v{currentVersion}</span>
+          </div>
+
+          {activeUpdate ? (
+            <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4 space-y-2">
+              <div className="flex items-center gap-2 text-sm font-bold text-emerald-300">
+                <Sparkles className="w-4 h-4" />
+                <span>CloudStreamX v{activeUpdate.version}</span>
+              </div>
+              <p className="text-xs text-zinc-300 leading-relaxed">
+                {(activeUpdate.releaseNotes || "")
+                  .replace(/<[^>]+>/g, " ")
+                  .replace(/\s+/g, " ")
+                  .trim() ||
+                  "New features, UI improvements, and streaming fixes are ready."}
+              </p>
+            </div>
+          ) : (
+            <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 text-center text-xs text-zinc-400">
+              You are on the latest version of CloudStreamX.
+            </div>
+          )}
+        </CardContent>
+        <CardFooter className="flex flex-col gap-2">
+          {downloadedUpdate ? (
+            <Button
+              className="w-full bg-emerald-500 hover:bg-emerald-400 text-black font-bold"
+              onClick={handleInstall}
+            >
+              <RefreshCw className="w-4 h-4 mr-2" />
+              Restart &amp; Update to v{downloadedUpdate.version}
+            </Button>
+          ) : (
+            <Button
+              className="w-full"
+              variant="outline"
+              disabled={checking}
+              onClick={handleCheckUpdates}
+            >
+              {checking ? (
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              ) : (
+                <Download className="w-4 h-4 mr-2" />
+              )}
+              {checking ? "Checking for Updates..." : "Check for Updates"}
+            </Button>
+          )}
+        </CardFooter>
+      </Card>
+    );
+  }
+
   const [jsUpdateAvailable, setJsUpdateAvailable] = useState(false);
   const [appUpateAvailable, setAppUpdateAvailable] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
