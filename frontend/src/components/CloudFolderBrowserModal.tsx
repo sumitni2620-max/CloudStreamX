@@ -49,7 +49,7 @@ import {
   Zap,
   Trash2,
 } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { GoogleDriveService } from "@/lib/services/cloud/googleDrive.service";
 import { VideoProbeService, VideoQualityProfile } from "@/lib/services/cloud/videoProbe.service";
