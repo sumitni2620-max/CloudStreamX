@@ -442,6 +442,101 @@ export function CloudFolderBrowserModal({
     return !localStorage.getItem("cloudstreamx_scanned_root");
   });
 
+  type SavedGdriveFolder = { id: string; url: string; name: string };
+  const [savedGdriveFolders, setSavedGdriveFolders] = useState<SavedGdriveFolder[]>(() => {
+    try {
+      const raw = localStorage.getItem("cloudstreamx_saved_gdrive_folders");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+      const existingUrl = localStorage.getItem("cloudstreamx_folder_url") || "";
+      const existingId = GoogleDriveService.extractFolderId(existingUrl) || existingUrl;
+      if (existingId) {
+        return [{ id: existingId, url: existingUrl || existingId, name: `Folder ${existingId.slice(0, 6)}` }];
+      }
+    } catch {}
+    return [];
+  });
+  const [renamingFolderId, setRenamingFolderId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState("");
+  const folderClickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const gdriveFolderCacheRef = useRef<Record<string, { root: ICloudFileNode; scannedAt: number }>>(
+    (() => {
+      try {
+        const raw = localStorage.getItem("cloudstreamx_gdrive_folder_cache");
+        const parsed = raw ? JSON.parse(raw) : {};
+        if (parsed && typeof parsed === "object") {
+          const activeUrl = localStorage.getItem("cloudstreamx_folder_url") || "";
+          const activeId = GoogleDriveService.extractFolderId(activeUrl) || activeUrl;
+          const activeRootRaw = localStorage.getItem("cloudstreamx_scanned_root");
+          if (activeId && activeRootRaw && !parsed[activeId]) {
+            parsed[activeId] = { root: JSON.parse(activeRootRaw), scannedAt: Date.now() };
+          }
+          return parsed;
+        }
+      } catch {}
+      return {};
+    })()
+  );
+
+  const saveFolderCacheToStorage = () => {
+    try {
+      localStorage.setItem(
+        "cloudstreamx_gdrive_folder_cache",
+        JSON.stringify(gdriveFolderCacheRef.current)
+      );
+    } catch {}
+  };
+
+  const persistGdriveFolders = (next: SavedGdriveFolder[]) => {
+    setSavedGdriveFolders(next);
+    try {
+      localStorage.setItem("cloudstreamx_saved_gdrive_folders", JSON.stringify(next));
+    } catch {}
+  };
+
+  const handleRenameGdriveFolder = (folderId: string, newName: string) => {
+    const clean = newName.trim();
+    if (!clean) {
+      setRenamingFolderId(null);
+      return;
+    }
+    const updated = savedGdriveFolders.map((f) =>
+      f.id === folderId ? { ...f, name: clean } : f
+    );
+    persistGdriveFolders(updated);
+
+    if (gdriveFolderCacheRef.current[folderId]?.root) {
+      gdriveFolderCacheRef.current[folderId].root = {
+        ...gdriveFolderCacheRef.current[folderId].root,
+        name: `Drive: ${clean}`,
+      };
+      saveFolderCacheToStorage();
+    }
+
+    const activeId = GoogleDriveService.extractFolderId(liveFolderInput) || liveFolderInput.trim();
+    if (activeId === folderId && liveScannedRoot) {
+      const updatedRoot = { ...liveScannedRoot, name: `Drive: ${clean}` };
+      setLiveScannedRoot(updatedRoot);
+      try {
+        localStorage.setItem("cloudstreamx_scanned_root", JSON.stringify(updatedRoot));
+      } catch {}
+    }
+    setRenamingFolderId(null);
+    toast.success(`Renamed folder to "${clean}"`);
+  };
+
+  const handleDeleteGdriveFolder = (folderId: string) => {
+    const updated = savedGdriveFolders.filter((f) => f.id !== folderId);
+    persistGdriveFolders(updated);
+    if (gdriveFolderCacheRef.current[folderId]) {
+      delete gdriveFolderCacheRef.current[folderId];
+      saveFolderCacheToStorage();
+    }
+    if (renamingFolderId === folderId) setRenamingFolderId(null);
+  };
+
   const [blompRoot, setBlompRoot] = useState<ICloudFileNode | null>(null);
   const [isScanningBlomp, setIsScanningBlomp] = useState(false);
 
@@ -715,10 +810,31 @@ export function CloudFolderBrowserModal({
 
   const currentItems = currentNode?.children || [];
 
-  const handleScanLiveFolder = async () => {
-    if (!liveFolderInput.trim()) {
+  const handleOpenSavedFolder = (folder: SavedGdriveFolder) => {
+    const cached = gdriveFolderCacheRef.current[folder.id];
+    if (cached?.root) {
+      const updatedRoot = { ...cached.root, name: `Drive: ${folder.name}` };
+      setLiveFolderInput(folder.url);
+      setLiveScannedRoot(updatedRoot);
+      setCurrentPath([]);
+      setShowLiveScanner(false);
+      try {
+        localStorage.setItem("cloudstreamx_folder_url", folder.url);
+        localStorage.setItem("cloudstreamx_scanned_root", JSON.stringify(updatedRoot));
+      } catch {}
+      return;
+    }
+    handleScanLiveFolder(folder.url);
+  };
+
+  const handleScanLiveFolder = async (overrideUrl?: string) => {
+    const targetInput = (typeof overrideUrl === "string" ? overrideUrl : liveFolderInput).trim();
+    if (!targetInput) {
       toast.error("Please enter a Google Drive folder link or folder ID");
       return;
+    }
+    if (typeof overrideUrl === "string") {
+      setLiveFolderInput(targetInput);
     }
     if (!rcloneConfigured) {
       toast.info("Google Drive Sign-In Required", {
@@ -729,7 +845,7 @@ export function CloudFolderBrowserModal({
     }
     setIsScanningLive(true);
     try {
-      const res = await fetch(`/api/rclone/scan?folderId=${encodeURIComponent(liveFolderInput.trim())}`);
+      const res = await fetch(`/api/rclone/scan?folderId=${encodeURIComponent(targetInput)}`);
       const data = await res.json();
       if (!data.items || data.items.length === 0) {
         if (data.error && (data.error.includes("empty token") || data.error.includes("reconnect") || data.error.includes("Failed to create file system"))) {
@@ -776,17 +892,32 @@ export function CloudFolderBrowserModal({
           };
         });
 
+        const scannedFolderId = GoogleDriveService.extractFolderId(targetInput) || targetInput;
+        const existingFolder = savedGdriveFolders.find((f) => f.id === scannedFolderId);
+        const folderDisplayName = existingFolder?.name || `Folder ${scannedFolderId.slice(0, 6)}`;
+        const nextSaved = existingFolder
+          ? savedGdriveFolders.map((f) =>
+              f.id === scannedFolderId ? { ...f, url: targetInput } : f
+            )
+          : [...savedGdriveFolders, { id: scannedFolderId, url: targetInput, name: folderDisplayName }];
+        persistGdriveFolders(nextSaved);
+
         const newRoot: ICloudFileNode = {
           id: "live-folder-root",
-          name: `Drive: ${GoogleDriveService.extractFolderId(liveFolderInput.trim()) || liveFolderInput.trim()}`,
+          name: `Drive: ${folderDisplayName}`,
           type: "folder",
           modified: "Live",
           children,
         };
+        gdriveFolderCacheRef.current[scannedFolderId] = {
+          root: newRoot,
+          scannedAt: Date.now(),
+        };
+        saveFolderCacheToStorage();
         setLiveScannedRoot(newRoot);
         setCurrentPath([]);
         try {
-          localStorage.setItem("cloudstreamx_folder_url", liveFolderInput.trim());
+          localStorage.setItem("cloudstreamx_folder_url", targetInput);
           localStorage.setItem("cloudstreamx_scanned_root", JSON.stringify(newRoot));
         } catch {
           // Ignore quota
@@ -1181,7 +1312,7 @@ export function CloudFolderBrowserModal({
                 <div className="sm:col-span-2 flex items-center gap-1.5">
                   <Button
                     size="sm"
-                    onClick={handleScanLiveFolder}
+                    onClick={() => handleScanLiveFolder()}
                     disabled={isScanningLive}
                     className="h-9 text-xs bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold w-full gap-1.5 shadow-md shadow-emerald-500/20"
                   >
@@ -1239,6 +1370,121 @@ export function CloudFolderBrowserModal({
           )}
         </DialogHeader>
 
+        {/* Saved Google Drive Folders Bar (Click to open, Double-click to rename) */}
+        {selectedDriveKey === "gdrive" && (
+          <div className="pt-2.5 pb-1 flex flex-wrap items-center gap-2 border-b border-zinc-900/80">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400 mr-1">
+              Folders:
+            </span>
+            {savedGdriveFolders.map((folder) => {
+              const activeFolderId =
+                GoogleDriveService.extractFolderId(liveFolderInput) || liveFolderInput.trim();
+              const isActive = activeFolderId === folder.id && Boolean(liveScannedRoot);
+
+              if (renamingFolderId === folder.id) {
+                return (
+                  <div
+                    key={folder.id}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-zinc-900 border border-emerald-500/60"
+                  >
+                    <FolderOpen className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <input
+                      autoFocus
+                      value={renameDraft}
+                      onChange={(e) => setRenameDraft(e.target.value)}
+                      onBlur={() => handleRenameGdriveFolder(folder.id, renameDraft)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleRenameGdriveFolder(folder.id, renameDraft);
+                        } else if (e.key === "Escape") {
+                          setRenamingFolderId(null);
+                        }
+                      }}
+                      className="w-32 bg-transparent text-xs font-semibold text-white outline-none"
+                    />
+                  </div>
+                );
+              }
+
+              return (
+                <div
+                  key={folder.id}
+                  className={`group inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold transition-all select-none cursor-pointer ${
+                    isActive
+                      ? "bg-emerald-500/15 border-emerald-500/50 text-emerald-300 shadow-sm"
+                      : "bg-zinc-900/80 hover:bg-zinc-800 border-zinc-800 text-zinc-300"
+                  }`}
+                  title="Click to open folder • Double-click to rename"
+                  onClick={() => {
+                    if (folderClickTimerRef.current) {
+                      clearTimeout(folderClickTimerRef.current);
+                    }
+                    folderClickTimerRef.current = setTimeout(() => {
+                      folderClickTimerRef.current = null;
+                      handleOpenSavedFolder(folder);
+                    }, 220);
+                  }}
+                  onDoubleClick={(e) => {
+                    e.stopPropagation();
+                    if (folderClickTimerRef.current) {
+                      clearTimeout(folderClickTimerRef.current);
+                      folderClickTimerRef.current = null;
+                    }
+                    setRenamingFolderId(folder.id);
+                    setRenameDraft(folder.name);
+                  }}
+                >
+                  {isActive ? (
+                    <FolderOpen className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  ) : (
+                    <Folder className="w-3.5 h-3.5 text-zinc-400 group-hover:text-emerald-400 shrink-0" />
+                  )}
+                  <span className="max-w-[160px] truncate">{folder.name}</span>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleDeleteGdriveFolder(folder.id);
+                    }}
+                    title="Remove saved folder"
+                    className="ml-0.5 opacity-60 hover:opacity-100 hover:text-red-400 transition-opacity cursor-pointer"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => {
+                setShowLiveScanner(true);
+                setLiveFolderInput("");
+              }}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-dashed border-emerald-500/40 bg-emerald-500/5 hover:bg-emerald-500/15 text-emerald-400 text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <span>+ Add Folder</span>
+            </button>
+            {liveScannedRoot && (
+              <button
+                type="button"
+                disabled={isScanningLive}
+                onClick={() => handleScanLiveFolder()}
+                title="Rescan active Google Drive folder"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-zinc-800 bg-zinc-900/80 hover:bg-zinc-800 text-zinc-300 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <RotateCcw className={`w-3 h-3 ${isScanningLive ? "animate-spin text-emerald-400" : ""}`} />
+                <span>{isScanningLive ? "Scanning..." : "Rescan"}</span>
+              </button>
+            )}
+            {savedGdriveFolders.length > 0 && (
+              <span className="text-[10px] text-zinc-500 ml-auto hidden sm:inline">
+                Click to open • Double-click to rename
+              </span>
+            )}
+          </div>
+        )}
+
         {/* Toolbar: Breadcrumbs & Search */}
         <div className="py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-zinc-900">
           {/* Breadcrumb Trail */}
@@ -1254,6 +1500,17 @@ export function CloudFolderBrowserModal({
 
             <button
               onClick={() => handleNavigateBreadcrumb(-1)}
+              onDoubleClick={() => {
+                if (selectedDriveKey !== "gdrive") return;
+                const activeId =
+                  GoogleDriveService.extractFolderId(liveFolderInput) || liveFolderInput.trim();
+                const currentFolder = savedGdriveFolders.find((f) => f.id === activeId);
+                if (currentFolder) {
+                  setRenamingFolderId(currentFolder.id);
+                  setRenameDraft(currentFolder.name);
+                }
+              }}
+              title={selectedDriveKey === "gdrive" ? "Double-click folder button above to rename" : undefined}
               className={`hover:text-emerald-400 transition-colors flex items-center gap-1 ${
                 currentPath.length === 0 ? "text-emerald-400 font-bold" : "text-zinc-400"
               }`}

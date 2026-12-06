@@ -1,6 +1,10 @@
 import { useEffect } from "react";
 import { Download, RefreshCw, Sparkles, X, CheckCircle2 } from "lucide-react";
-import { useUpdateStore, ElectronUpdateInfo } from "@/lib/stores/update.store";
+import {
+  useUpdateStore,
+  ElectronUpdateInfo,
+  UpdateDownloadProgress,
+} from "@/lib/stores/update.store";
 
 function stripHtmlTags(raw?: string): string {
   if (!raw) return "";
@@ -10,15 +14,24 @@ function stripHtmlTags(raw?: string): string {
     .trim();
 }
 
+function formatBytesMb(bytes: number): string {
+  if (!bytes || bytes <= 0) return "0 MB";
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 export function UpdatePromptModal() {
   const {
     currentVersion,
     availableUpdate,
     downloadedUpdate,
+    downloadProgress,
+    isDownloading,
     popupDismissed,
     setCurrentVersion,
     setAvailableUpdate,
     setDownloadedUpdate,
+    setDownloadProgress,
+    setIsDownloading,
     dismissPopup,
   } = useUpdateStore();
 
@@ -26,29 +39,48 @@ export function UpdatePromptModal() {
     const api = (window as any).electronAPI;
     if (!api) return;
 
-    api.invoke?.("app:get-update-state")
+    api
+      .invoke?.("app:get-update-state")
       .then((state: any) => {
         if (state?.currentVersion) setCurrentVersion(state.currentVersion);
         if (state?.available) setAvailableUpdate(state.available);
         if (state?.downloaded) setDownloadedUpdate(state.downloaded);
+        if (state?.progress) setDownloadProgress(state.progress);
+        if (typeof state?.isDownloading === "boolean") setIsDownloading(state.isDownloading);
       })
       .catch(() => {});
 
     const onAvailable = (_event: any, info: ElectronUpdateInfo) => {
       if (info?.version) setAvailableUpdate(info);
     };
+    const onProgress = (_event: any, progress: UpdateDownloadProgress) => {
+      if (progress) setDownloadProgress(progress);
+    };
     const onDownloaded = (_event: any, info: ElectronUpdateInfo) => {
       if (info?.version) setDownloadedUpdate(info);
     };
+    const onError = () => {
+      setIsDownloading(false);
+    };
 
     api.on?.("update-available", onAvailable);
+    api.on?.("update-download-progress", onProgress);
     api.on?.("update-downloaded", onDownloaded);
+    api.on?.("update-error", onError);
 
     return () => {
       api.removeAllListeners?.("update-available");
+      api.removeAllListeners?.("update-download-progress");
       api.removeAllListeners?.("update-downloaded");
+      api.removeAllListeners?.("update-error");
     };
-  }, [setCurrentVersion, setAvailableUpdate, setDownloadedUpdate]);
+  }, [
+    setCurrentVersion,
+    setAvailableUpdate,
+    setDownloadedUpdate,
+    setDownloadProgress,
+    setIsDownloading,
+  ]);
 
   const activeUpdate = downloadedUpdate || availableUpdate;
   if (!activeUpdate || popupDismissed) return null;
@@ -56,6 +88,16 @@ export function UpdatePromptModal() {
   const cleanNotes =
     stripHtmlTags(activeUpdate.releaseNotes) ||
     "Performance improvements, smart Hero Banner updates, and streaming fixes are ready to install.";
+
+  const pct = Math.min(100, Math.max(0, Math.round(downloadProgress?.percent || 0)));
+
+  const handleDownloadNow = () => {
+    const api = (window as any).electronAPI;
+    setIsDownloading(true);
+    api?.invoke?.("app:download-update").catch(() => {
+      setIsDownloading(false);
+    });
+  };
 
   const handleInstallNow = () => {
     const api = (window as any).electronAPI;
@@ -115,8 +157,29 @@ export function UpdatePromptModal() {
           </p>
         </div>
 
+        {/* Live Download Progress Bar */}
+        {isDownloading && !downloadedUpdate && (
+          <div className="mt-4 space-y-1.5">
+            <div className="flex items-center justify-between text-xs font-semibold">
+              <span className="text-emerald-300">Downloading update...</span>
+              <span className="text-white tabular-nums">{pct}%</span>
+            </div>
+            <div className="h-2.5 w-full rounded-full bg-zinc-800 overflow-hidden border border-zinc-700/60">
+              <div
+                className="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-200"
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+            {downloadProgress?.total ? (
+              <p className="text-[11px] text-zinc-400 text-right tabular-nums">
+                {formatBytesMb(downloadProgress.transferred)} / {formatBytesMb(downloadProgress.total)}
+              </p>
+            ) : null}
+          </div>
+        )}
+
         {/* Actions */}
-        <div className="mt-6 flex flex-col gap-2.5">
+        <div className="mt-5 flex flex-col gap-2.5">
           {downloadedUpdate ? (
             <button
               type="button"
@@ -126,11 +189,24 @@ export function UpdatePromptModal() {
               <RefreshCw className="w-4 h-4" />
               <span>Restart &amp; Update Now</span>
             </button>
-          ) : (
-            <div className="w-full py-2.5 px-4 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-bold text-sm flex items-center justify-center gap-2">
+          ) : isDownloading ? (
+            <button
+              type="button"
+              disabled
+              className="w-full py-2.5 px-4 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-bold text-sm flex items-center justify-center gap-2 opacity-90 cursor-wait"
+            >
               <Download className="w-4 h-4 animate-bounce" />
-              <span>Downloading update in background...</span>
-            </div>
+              <span>Downloading... {pct}%</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleDownloadNow}
+              className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-black font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/25 transition-all cursor-pointer"
+            >
+              <Download className="w-4 h-4" />
+              <span>Download Update</span>
+            </button>
           )}
 
           <button

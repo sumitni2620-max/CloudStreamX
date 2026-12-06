@@ -34,15 +34,19 @@ export default function AppUpdatesFeature() {
     currentVersion,
     availableUpdate,
     downloadedUpdate,
+    downloadProgress,
+    isDownloading,
     checking,
     setChecking,
     setAvailableUpdate,
     setDownloadedUpdate,
+    setIsDownloading,
     setCurrentVersion,
   } = useUpdateStore();
 
   if (isElectronDesktop) {
     const activeUpdate = downloadedUpdate || availableUpdate;
+    const pct = Math.min(100, Math.max(0, Math.round(downloadProgress?.percent || 0)));
     const handleCheckUpdates = async () => {
       const api = (window as any).electronAPI;
       if (!api?.invoke) return;
@@ -54,6 +58,14 @@ export default function AppUpdatesFeature() {
         if (state?.downloaded) setDownloadedUpdate(state.downloaded);
       } catch {}
       setChecking(false);
+    };
+
+    const handleDownload = () => {
+      const api = (window as any).electronAPI;
+      setIsDownloading(true);
+      api?.invoke?.("app:download-update").catch(() => {
+        setIsDownloading(false);
+      });
     };
 
     const handleInstall = () => {
@@ -95,6 +107,15 @@ export default function AppUpdatesFeature() {
                   .trim() ||
                   "New features, UI improvements, and streaming fixes are ready."}
               </p>
+              {isDownloading && !downloadedUpdate && (
+                <div className="pt-2 space-y-1">
+                  <div className="flex justify-between text-[11px] font-semibold text-emerald-300">
+                    <span>Downloading...</span>
+                    <span>{pct}%</span>
+                  </div>
+                  <Progress value={pct} />
+                </div>
+              )}
             </div>
           ) : (
             <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 text-center text-xs text-zinc-400">
@@ -110,6 +131,19 @@ export default function AppUpdatesFeature() {
             >
               <RefreshCw className="w-4 h-4 mr-2" />
               Restart &amp; Update to v{downloadedUpdate.version}
+            </Button>
+          ) : isDownloading ? (
+            <Button className="w-full" disabled>
+              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              Downloading Update... {pct}%
+            </Button>
+          ) : availableUpdate ? (
+            <Button
+              className="w-full bg-emerald-500 hover:bg-emerald-400 text-black font-bold"
+              onClick={handleDownload}
+            >
+              <Download className="w-4 h-4 mr-2" />
+              Download Update v{availableUpdate.version}
             </Button>
           ) : (
             <Button
