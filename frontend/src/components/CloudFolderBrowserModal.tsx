@@ -543,39 +543,73 @@ export function CloudFolderBrowserModal({
   const handleScanBlomp = async () => {
     setIsScanningBlomp(true);
     try {
-      const res = await fetch("/api/blomp/scan");
-      const data = await res.json();
-      if (data.error) {
-        toast.error("Blomp Scan Notice", { description: data.error });
-        return;
+      const statusRes = await fetch("/api/blomp/status");
+      const statusData = statusRes.ok ? await statusRes.json() : null;
+      const accounts: Array<{ email: string }> =
+        Array.isArray(statusData?.accounts) && statusData.accounts.length > 0
+          ? statusData.accounts
+          : statusData?.email
+          ? [{ email: statusData.email }]
+          : [{ email: "" }];
+
+      const allChildren: ICloudFileNode[] = [];
+      const accountFolders: ICloudFileNode[] = [];
+
+      for (const acct of accounts) {
+        const acctEmail = (acct.email || "").trim();
+        const scanUrl = acctEmail
+          ? `/api/blomp/scan?email=${encodeURIComponent(acctEmail)}`
+          : "/api/blomp/scan";
+        const res = await fetch(scanUrl);
+        const data = await res.json();
+        if (data.error) {
+          if (accounts.length === 1) {
+            toast.error("Blomp Scan Notice", { description: data.error });
+            return;
+          }
+          continue;
+        }
+        const effectiveEmail = (data.email || acctEmail).trim();
+        const acctChildren: ICloudFileNode[] = (data.items || []).map((f: any) => ({
+          id: f.ID || `blomp:${effectiveEmail || "default"}:${f.Path}`,
+          name: f.Name,
+          type: "video" as const,
+          size: formatFileSize(f.Size ? f.Size.toString() : undefined),
+          bytes: f.Size,
+          resolution: f.Name.includes("4K") || f.Name.includes("2160p") ? "4K UHD HDR" : f.Name.includes("1080p") ? "1080p FHD" : "720p HD",
+          codec: f.Name.toLowerCase().includes("hevc") || f.Name.toLowerCase().includes("x265") ? "HEVC / x265 10bit" : "H.264 / AVC",
+          modified: f.ModTime ? f.ModTime.slice(0, 10) : "Recent",
+          streamUrl: effectiveEmail ? `blomp://${effectiveEmail}/${f.Path}` : `blomp://${f.Path}`,
+        }));
+
+        allChildren.push(...acctChildren);
+        const totalAcctBytes = acctChildren.reduce((sum, item) => sum + (item.bytes || 0), 0);
+        if (effectiveEmail) {
+          useCloudStorageStore.getState().updateDriveUsage(effectiveEmail, totalAcctBytes, totalAcctBytes);
+        }
+        if (accounts.length > 1) {
+          accountFolders.push({
+            id: `blomp-acct-${effectiveEmail}`,
+            name: effectiveEmail || "Blomp Account",
+            type: "folder",
+            modified: `${acctChildren.length} files`,
+            children: acctChildren,
+          });
+        }
       }
-      const children: ICloudFileNode[] = (data.items || []).map((f: any) => ({
-        id: f.ID || `blomp:${f.Path}`,
-        name: f.Name,
-        type: "video" as const,
-        size: formatFileSize(f.Size ? f.Size.toString() : undefined),
-        bytes: f.Size,
-        resolution: f.Name.includes("4K") || f.Name.includes("2160p") ? "4K UHD HDR" : f.Name.includes("1080p") ? "1080p FHD" : "720p HD",
-        codec: f.Name.toLowerCase().includes("hevc") || f.Name.toLowerCase().includes("x265") ? "HEVC / x265 10bit" : "H.264 / AVC",
-        modified: f.ModTime ? f.ModTime.slice(0, 10) : "Recent",
-        streamUrl: `blomp://${f.Path}`,
-      }));
 
       const newBlompRoot: ICloudFileNode = {
         id: "blomp-root",
         name: "Blomp Cloud Storage",
         type: "folder",
         modified: "Live",
-        children,
+        children: accounts.length > 1 ? accountFolders : allChildren,
       };
       setBlompRoot(newBlompRoot);
       setCurrentPath([]);
 
-      const totalBlompBytes = children.reduce((sum, item) => sum + (item.bytes || 0), 0);
-      useCloudStorageStore.getState().updateDriveUsage("blomp", totalBlompBytes, totalBlompBytes);
-
-      if (children.length > 0) {
-        const rawMovies: ICloudMovie[] = children.map((item) => ({
+      if (allChildren.length > 0) {
+        const rawMovies: ICloudMovie[] = allChildren.map((item) => ({
           id: item.id,
           title: item.name,
           year: new Date().getFullYear(),
@@ -602,7 +636,7 @@ export function CloudFolderBrowserModal({
         useCloudStorageStore.getState().setMoviesForSource("blomp", []);
         window.dispatchEvent(new Event("cloudstreamx:metadata-updated"));
       }
-      toast.success(`Loaded ${children.length} videos from Blomp!`);
+      toast.success(`Loaded ${allChildren.length} videos from Blomp!`);
     } catch (e: any) {
       toast.error(e.message || "Blomp scan failed");
     } finally {

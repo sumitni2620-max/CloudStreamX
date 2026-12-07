@@ -166,14 +166,18 @@ export const useCloudStorageStore = create<CloudStorageState>()(
                 localStorage.removeItem("cloudstreamx_scanned_root");
                 fetch("/api/rclone/disconnect", { method: "POST" }).catch(() => {});
               }
-              if (!targetType || targetType === "blomp") {
-                fetch("/api/blomp/disconnect", { method: "POST" }).catch(() => {});
-              }
               if (targetType === "onedrive") {
                 fetch("/api/onedrive/disconnect", { method: "POST" }).catch(() => {});
               }
               if (targetType === "terabox") {
                 fetch("/api/terabox/disconnect", { method: "POST" }).catch(() => {});
+              }
+            }
+            if (!targetType || targetType === "blomp") {
+              if (remainingSameType > 0 && target?.accountEmail) {
+                fetch(`/api/blomp/disconnect?email=${encodeURIComponent(target.accountEmail)}`, { method: "POST" }).catch(() => {});
+              } else if (remainingSameType === 0) {
+                fetch("/api/blomp/disconnect", { method: "POST" }).catch(() => {});
               }
             }
             window.dispatchEvent(new Event("cloudstreamx:metadata-updated"));
@@ -184,6 +188,13 @@ export const useCloudStorageStore = create<CloudStorageState>()(
           movies:
             remainingSameType === 0 && targetType
               ? get().movies.filter((m) => m.source !== targetType)
+              : targetType === "blomp" && target?.accountEmail
+              ? get().movies.filter(
+                  (m) =>
+                    m.source !== "blomp" ||
+                    (!m.streamUrl?.toLowerCase().includes(target.accountEmail.toLowerCase()) &&
+                      !m.id.toLowerCase().includes(target.accountEmail.toLowerCase()))
+                )
               : targetType
               ? get().movies
               : [],
@@ -194,7 +205,11 @@ export const useCloudStorageStore = create<CloudStorageState>()(
       updateDriveUsage: (typeOrId, usedBytes, totalBytes) => {
         set((state) => ({
           drives: state.drives.map((d) => {
-            if (d.id === typeOrId || d.type === typeOrId) {
+            if (
+              d.id === typeOrId ||
+              (d.accountEmail && d.accountEmail.toLowerCase() === typeOrId.toLowerCase()) ||
+              d.type === typeOrId
+            ) {
               return {
                 ...d,
                 usedBytes,

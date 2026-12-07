@@ -199,47 +199,55 @@ export async function autoSyncDriveFolder(force = false): Promise<void> {
       try {
         const blompStatusRes = await fetch("/api/blomp/status");
         const blompStatus = blompStatusRes.ok ? await blompStatusRes.json() : null;
-        if (blompStatus?.configured) {
-          // Ensure Blomp drive card is always present in Connected Drives after reopen/restart
-          const store = useCloudStorageStore.getState();
-          if (!store.drives.some((d) => d.type === "blomp")) {
-            store.connectDrive("blomp", {
-              name: "Blomp",
-              accountEmail: blompStatus.email || "Blomp Cloud",
-            });
-          }
+        const accounts: Array<{ email: string }> = Array.isArray(blompStatus?.accounts) && blompStatus.accounts.length > 0
+          ? blompStatus.accounts
+          : blompStatus?.email
+          ? [{ email: blompStatus.email }]
+          : [];
 
-          const blompScanRes = await fetch("/api/blomp/scan");
-          const blompData = blompScanRes.ok ? await blompScanRes.json() : null;
-          if (blompData && !blompData.error) {
-            const items: any[] = Array.isArray(blompData.items) ? blompData.items : [];
-            const totalBlompBytes = items.reduce((sum, f) => sum + Number(f.Size || 0), 0);
-            useCloudStorageStore.getState().updateDriveUsage("blomp", totalBlompBytes, totalBlompBytes);
+        if (blompStatus?.configured && accounts.length > 0) {
+          const allRawBlomp: ICloudMovie[] = [];
+          let allScanOk = true;
 
-            const nextBlompIds = items.map((f) => f.ID || `blomp:${f.Path}`).sort();
-            const existingBlompMovies = useCloudStorageStore
-              .getState()
-              .movies.filter((m) => m.source === "blomp");
-            const prevBlompIds = existingBlompMovies.map((m) => m.id).sort();
+          for (const acct of accounts) {
+            const acctEmail = (acct.email || "").trim();
+            if (!acctEmail) continue;
 
-            if (
-              force ||
-              (items.length > 0 && existingBlompMovies.length === 0) ||
-              nextBlompIds.length !== prevBlompIds.length ||
-              !nextBlompIds.every((id, idx) => id === prevBlompIds[idx])
-            ) {
-              if (items.length === 0) {
-                useCloudStorageStore.getState().setMoviesForSource("blomp", []);
-              } else {
-                const rawBlomp: ICloudMovie[] = items.map((f) => ({
-                  id: f.ID || `blomp:${f.Path}`,
+            const store = useCloudStorageStore.getState();
+            let drive = store.drives.find(
+              (d) => d.type === "blomp" && d.accountEmail?.toLowerCase() === acctEmail.toLowerCase()
+            );
+            if (!drive) {
+              store.connectDrive("blomp", {
+                name: "Blomp",
+                accountEmail: acctEmail,
+              });
+              drive = useCloudStorageStore
+                .getState()
+                .drives.find(
+                  (d) => d.type === "blomp" && d.accountEmail?.toLowerCase() === acctEmail.toLowerCase()
+                );
+            }
+
+            const blompScanRes = await fetch(`/api/blomp/scan?email=${encodeURIComponent(acctEmail)}`);
+            const blompData = blompScanRes.ok ? await blompScanRes.json() : null;
+            if (blompData && !blompData.error) {
+              const items: any[] = Array.isArray(blompData.items) ? blompData.items : [];
+              const totalBlompBytes = items.reduce((sum, f) => sum + Number(f.Size || 0), 0);
+              useCloudStorageStore
+                .getState()
+                .updateDriveUsage(drive?.id || acctEmail, totalBlompBytes, totalBlompBytes);
+
+              for (const f of items) {
+                allRawBlomp.push({
+                  id: f.ID || `blomp:${acctEmail}:${f.Path}`,
                   title: f.Name,
                   year: new Date().getFullYear(),
                   backdrop: "https://images.unsplash.com/photo-1574375927938-d5a98e8ffe85?w=1280&q=80",
                   poster: "https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=500&q=80",
                   overview: "",
                   source: "blomp",
-                  sourceLabel: "Blomp Cloud",
+                  sourceLabel: accounts.length > 1 ? `Blomp (${acctEmail})` : "Blomp Cloud",
                   resolution: (f.Name.includes("4K") || f.Name.includes("2160p")
                     ? "4K HDR"
                     : f.Name.includes("1080p")
@@ -248,10 +256,32 @@ export async function autoSyncDriveFolder(force = false): Promise<void> {
                   codec: f.Name.toLowerCase().includes("hevc") || f.Name.toLowerCase().includes("x265") ? "HEVC / x265 10bit" : "H.264 / AVC",
                   fileSize: formatFileSize(f.Size),
                   duration: "02:00:00",
-                  streamUrl: `blomp://${f.Path}`,
+                  streamUrl: `blomp://${acctEmail}/${f.Path}`,
                   progress: 0,
-                }));
-                const enrichedBlomp = await MovieMetadataService.enrichMovies(rawBlomp);
+                });
+              }
+            } else {
+              allScanOk = false;
+            }
+          }
+
+          if (allScanOk) {
+            const nextBlompIds = allRawBlomp.map((m) => m.id).sort();
+            const existingBlompMovies = useCloudStorageStore
+              .getState()
+              .movies.filter((m) => m.source === "blomp");
+            const prevBlompIds = existingBlompMovies.map((m) => m.id).sort();
+
+            if (
+              force ||
+              (allRawBlomp.length > 0 && existingBlompMovies.length === 0) ||
+              nextBlompIds.length !== prevBlompIds.length ||
+              !nextBlompIds.every((id, idx) => id === prevBlompIds[idx])
+            ) {
+              if (allRawBlomp.length === 0) {
+                useCloudStorageStore.getState().setMoviesForSource("blomp", []);
+              } else {
+                const enrichedBlomp = await MovieMetadataService.enrichMovies(allRawBlomp);
                 useCloudStorageStore.getState().setMoviesForSource("blomp", enrichedBlomp);
               }
 

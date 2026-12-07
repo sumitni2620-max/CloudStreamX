@@ -323,20 +323,28 @@ async function resolveDirectVideoUrl(rawUrl) {
         }
 
         if (rawVideoUrl.startsWith("blomp://") || rawVideoUrl.includes("/api/blomp-range-proxy")) {
-          const blompObjPath = rawVideoUrl.startsWith("blomp://")
+          const parsedQuery = rawVideoUrl.includes("/api/blomp-range-proxy") ? url.parse(rawVideoUrl, true).query : {};
+          const rawBlompPath = rawVideoUrl.startsWith("blomp://")
             ? rawVideoUrl.slice("blomp://".length)
-            : (url.parse(rawVideoUrl, true).query.path || "").toString();
-          ensureBlompRcloneHttpServer();
-          for (let i = 0; i < 16; i++) {
-            if (await isPortOpen(8081)) break;
-            await new Promise((r) => setTimeout(r, 250));
+            : (parsedQuery.path || "").toString();
+          const { email: blompAccountEmail, objPath: blompObjPath } = parseBlompTarget(rawBlompPath, (parsedQuery.account || "").toString());
+          const blompPort = await ensureBlompRcloneHttpServer(blompAccountEmail);
+          let rcloneBlompAlive = false;
+          if (blompPort) {
+            for (let i = 0; i < 16; i++) {
+              if (await isPortOpen(blompPort)) {
+                rcloneBlompAlive = true;
+                break;
+              }
+              await new Promise((r) => setTimeout(r, 250));
+            }
           }
-          const rcloneBlompAlive = await isPortOpen(8081);
           if (rcloneBlompAlive) {
             const safeBlompPath = blompObjPath.split("/").map(encodeURIComponent).join("/");
-            probeTargetUrl = `http://127.0.0.1:8081/${safeBlompPath}`;
+            probeTargetUrl = `http://127.0.0.1:${blompPort}/${safeBlompPath}`;
           } else {
-            probeTargetUrl = `${activeServerOrigin}/api/blomp-range-proxy?path=${encodeURIComponent(blompObjPath)}`;
+            const acctParam = blompAccountEmail ? `&account=${encodeURIComponent(blompAccountEmail)}` : "";
+            probeTargetUrl = `${activeServerOrigin}/api/blomp-range-proxy?path=${encodeURIComponent(blompObjPath)}${acctParam}`;
           }
           authToken = "";
         } else if (rawVideoUrl.startsWith("onedrive://")) {
@@ -671,17 +679,23 @@ async function resolveDirectVideoUrl(rawUrl) {
         }
 
         if (rawVideoUrl.startsWith("blomp://")) {
-          const blompPath = rawVideoUrl.slice("blomp://".length).replace(/^\/+/, "");
+          const { email: blompAccountEmail, objPath: blompPath } = parseBlompTarget(rawVideoUrl.slice("blomp://".length));
           const encodedBlompPath = blompPath.split("/").map(encodeURIComponent).join("/");
-          ensureBlompRcloneHttpServer();
-          for (let i = 0; i < 16; i++) {
-            if (await isPortOpen(8081)) break;
-            await new Promise((r) => setTimeout(r, 250));
+          const blompPort = await ensureBlompRcloneHttpServer(blompAccountEmail);
+          let blompRcloneAlive = false;
+          if (blompPort) {
+            for (let i = 0; i < 16; i++) {
+              if (await isPortOpen(blompPort)) {
+                blompRcloneAlive = true;
+                break;
+              }
+              await new Promise((r) => setTimeout(r, 250));
+            }
           }
-          const blompRcloneAlive = await isPortOpen(8081);
+          const acctParam = blompAccountEmail ? `&account=${encodeURIComponent(blompAccountEmail)}` : "";
           streamUrl = blompRcloneAlive
-            ? `http://127.0.0.1:8081/${encodedBlompPath}`
-            : `${activeServerOrigin}/api/blomp-range-proxy?path=${encodeURIComponent(blompPath)}`;
+            ? `http://127.0.0.1:${blompPort}/${encodedBlompPath}`
+            : `${activeServerOrigin}/api/blomp-range-proxy?path=${encodeURIComponent(blompPath)}${acctParam}`;
         } else if (rawVideoUrl.startsWith("onedrive://")) {
           const odPath = rawVideoUrl.slice("onedrive://".length).replace(/^\/+/, "");
           ensureOnedriveRcloneHttpServer();
@@ -2682,50 +2696,143 @@ async function resolveDirectVideoUrl(rawUrl) {
       });
 
       // Blomp Cloud Storage (Rclone OpenStack Swift on 127.0.0.1:8081 + Direct Swift REST API)
-      let blompSessionCache = null;
-      let blompRcloneHttpProc = null;
+      const blompSessionMap = new Map();
+      const blompRcloneServers = new Map();
 
-      function ensureBlompRcloneHttpServer(emailOverride) {
+      function getBlompRemoteName(email) {
+        const clean = (email || "").trim().toLowerCase();
+        if (!clean) return "blomp";
+        const hash = crypto.createHash("md5").update(clean).digest("hex").slice(0, 8);
+        return `blomp_${hash}`;
+      }
+
+      function loadAllBlompConfigs() {
         try {
-          const cfg = blompSessionCache || loadSavedBlompConfig();
-          const email = emailOverride || cfg?.email;
-          if (!email) return;
-          const configPath = getRcloneConfigPath();
-          if (!fs.existsSync(configPath)) return;
-          const conf = fs.readFileSync(configPath, "utf8");
-          if (!conf.includes("[blomp]")) return;
-
-          const bin = getRcloneBinary();
-          if (!blompRcloneHttpProc || blompRcloneHttpProc.killed || blompRcloneHttpProc.exitCode !== null) {
-            blompRcloneHttpProc = spawn(bin, [
-              "serve", "http", `blomp:${email}`,
-              "--addr", "127.0.0.1:8081",
-              "--vfs-cache-mode", "off",
-              "--vfs-read-chunk-size", "1M",
-              "--vfs-read-chunk-size-limit", "32M",
-              "--vfs-read-ahead", "8M",
-              "--buffer-size", "8M",
-              "--transfers", "4",
-              "--checkers", "4",
-              "--low-level-retries", "10"
-            ], { stdio: "ignore", detached: true });
-            blompRcloneHttpProc.on("exit", () => { blompRcloneHttpProc = null; });
-            blompRcloneHttpProc.unref();
-            console.log("[Rclone Swift Engine] Blomp HTTP Server running on 127.0.0.1:8081");
+          if (fs.existsSync(BLOMP_CONFIG_PATH)) {
+            const raw = JSON.parse(fs.readFileSync(BLOMP_CONFIG_PATH, "utf8"));
+            if (raw && raw.accounts && typeof raw.accounts === "object") {
+              return {
+                activeEmail: raw.activeEmail || Object.values(raw.accounts)[0]?.email || "",
+                accounts: raw.accounts,
+              };
+            }
+            // Migrate legacy single-account format seamlessly
+            if (raw && raw.email && raw.password) {
+              const key = raw.email.trim().toLowerCase();
+              return {
+                activeEmail: raw.email,
+                accounts: { [key]: raw },
+              };
+            }
           }
         } catch {}
+        return { activeEmail: "", accounts: {} };
+      }
+
+      function saveAllBlompConfigs(store) {
+        ensureCloudMetadataDir();
+        fs.writeFileSync(BLOMP_CONFIG_PATH, JSON.stringify(store, null, 2), "utf8");
+      }
+
+      function loadSavedBlompConfig(targetEmail = "") {
+        const store = loadAllBlompConfigs();
+        const key = (targetEmail || store.activeEmail || "").trim().toLowerCase();
+        if (key && store.accounts[key]) return store.accounts[key];
+        const first = Object.values(store.accounts)[0];
+        return first || null;
+      }
+
+      function parseBlompTarget(rawPathOrUri, explicitAccount = "") {
+        const cleaned = (rawPathOrUri || "").toString().replace(/^blomp:\/\//i, "").replace(/^\/+/, "");
+        if (explicitAccount) {
+          return { email: explicitAccount.trim(), objPath: cleaned };
+        }
+        const slashIdx = cleaned.indexOf("/");
+        if (slashIdx > 0) {
+          let firstSeg = cleaned.slice(0, slashIdx);
+          try { firstSeg = decodeURIComponent(firstSeg); } catch {}
+          if (firstSeg.includes("@")) {
+            const store = loadAllBlompConfigs();
+            const matched = store.accounts[firstSeg.trim().toLowerCase()];
+            if (matched?.email) {
+              return { email: matched.email, objPath: cleaned.slice(slashIdx + 1) };
+            }
+            // Even if account wasn't in store yet, preserve the email prefix
+            return { email: firstSeg.trim(), objPath: cleaned.slice(slashIdx + 1) };
+          }
+        }
+        return { email: "", objPath: cleaned };
+      }
+
+      async function ensureBlompRcloneHttpServer(emailOverride) {
+        try {
+          const cfg = (emailOverride && blompSessionMap.get(emailOverride.toLowerCase())) || loadSavedBlompConfig(emailOverride);
+          const email = emailOverride || cfg?.email;
+          if (!email) return 0;
+          const key = email.trim().toLowerCase();
+          const existing = blompRcloneServers.get(key);
+          if (existing?.proc && !existing.proc.killed && existing.proc.exitCode === null) {
+            return existing.port;
+          }
+
+          const configPath = getRcloneConfigPath();
+          if (!fs.existsSync(configPath)) return 0;
+          const conf = fs.readFileSync(configPath, "utf8");
+          const perAccountRemote = getBlompRemoteName(email);
+          const remoteName = conf.includes(`[${perAccountRemote}]`)
+            ? perAccountRemote
+            : conf.includes("[blomp]")
+            ? "blomp"
+            : "";
+          if (!remoteName) return 0;
+
+          // Assign deterministic port: 8081 for first active Blomp account, 8091+ for additional ones
+          let port = existing?.port || 0;
+          if (!port) {
+            const usedPorts = new Set(Array.from(blompRcloneServers.values()).map((s) => s.port));
+            port = !usedPorts.has(8081) ? 8081 : 8091;
+            while (usedPorts.has(port)) port++;
+          }
+
+          const bin = getRcloneBinary();
+          const proc = spawn(bin, [
+            "serve", "http", `${remoteName}:${email}`,
+            "--addr", `127.0.0.1:${port}`,
+            "--vfs-cache-mode", "off",
+            "--vfs-read-chunk-size", "1M",
+            "--vfs-read-chunk-size-limit", "32M",
+            "--vfs-read-ahead", "8M",
+            "--buffer-size", "8M",
+            "--transfers", "4",
+            "--checkers", "4",
+            "--low-level-retries", "10"
+          ], { stdio: "ignore", detached: true });
+          proc.on("exit", () => {
+            const cur = blompRcloneServers.get(key);
+            if (cur && cur.proc === proc) {
+              blompRcloneServers.delete(key);
+            }
+          });
+          proc.unref();
+          blompRcloneServers.set(key, { port, proc, remoteName });
+          console.log(`[Rclone Swift Engine] Blomp HTTP Server (${email}) running on 127.0.0.1:${port}`);
+          return port;
+        } catch {
+          return 0;
+        }
       }
 
       async function configureBlompRcloneRemote(email, password) {
         const bin = getRcloneBinary();
+        const remoteName = getBlompRemoteName(email);
         await new Promise((resolve) => {
-          execFile(bin, ["config", "delete", "blomp"], { timeout: 5000 }, () => resolve());
+          execFile(bin, ["config", "delete", remoteName], { timeout: 5000 }, () => resolve());
         });
         await new Promise((resolve, reject) => {
           execFile(
             bin,
             [
-              "config", "create", "blomp", "swift",
+              "config", "create", remoteName, "swift",
               "env_auth=false",
               `user=${email}`,
               `key=${password}`,
@@ -2737,16 +2844,7 @@ async function resolveDirectVideoUrl(rawUrl) {
             (err) => (err ? reject(err) : resolve())
           );
         });
-        ensureBlompRcloneHttpServer(email);
-      }
-
-      function loadSavedBlompConfig() {
-        try {
-          if (fs.existsSync(BLOMP_CONFIG_PATH)) {
-            return JSON.parse(fs.readFileSync(BLOMP_CONFIG_PATH, "utf8"));
-          }
-        } catch {}
-        return null;
+        await ensureBlompRcloneHttpServer(email);
       }
 
       async function authenticateBlomp(email, password) {
@@ -2773,17 +2871,22 @@ async function resolveDirectVideoUrl(rawUrl) {
           throw new Error("Blomp did not return an OpenStack Swift storage URL.");
         }
         const saved = { email, password, authToken, storageUrl: storageUrl.replace(/\/+$/, ""), expiresAt };
-        blompSessionCache = saved;
-        ensureCloudMetadataDir();
-        fs.writeFileSync(BLOMP_CONFIG_PATH, JSON.stringify(saved, null, 2), "utf8");
+        const key = email.trim().toLowerCase();
+        blompSessionMap.set(key, saved);
+        const store = loadAllBlompConfigs();
+        store.activeEmail = email;
+        store.accounts[key] = saved;
+        saveAllBlompConfigs(store);
         return saved;
       }
 
-      async function getActiveBlompSession(forceRefresh = false) {
-        const cfg = blompSessionCache || loadSavedBlompConfig();
+      async function getActiveBlompSession(forceRefresh = false, targetEmail = "") {
+        const key = (targetEmail || "").trim().toLowerCase();
+        const cfg = (key ? blompSessionMap.get(key) : null) || loadSavedBlompConfig(targetEmail);
         if (!cfg || !cfg.email || !cfg.password) return null;
+        const cfgKey = cfg.email.trim().toLowerCase();
         if (!forceRefresh && cfg.authToken && cfg.storageUrl && cfg.expiresAt > Date.now() + 60_000) {
-          blompSessionCache = cfg;
+          blompSessionMap.set(cfgKey, cfg);
           return cfg;
         }
         return await authenticateBlomp(cfg.email, cfg.password);
@@ -2816,20 +2919,66 @@ async function resolveDirectVideoUrl(rawUrl) {
 
       server.middlewares.use("/api/blomp/status", async (req, res) => {
         res.setHeader("Content-Type", "application/json");
-        const cfg = blompSessionCache || loadSavedBlompConfig();
+        const parsed = url.parse(req.url, true);
+        const targetEmail = (parsed.query.email || "").toString().trim();
+        const store = loadAllBlompConfigs();
+        const accounts = Object.values(store.accounts)
+          .filter((a) => a && a.email && a.password)
+          .map((a) => ({ email: a.email }));
+        const cfg = targetEmail ? loadSavedBlompConfig(targetEmail) : loadSavedBlompConfig();
         return res.end(JSON.stringify({
-          configured: Boolean(cfg?.email && cfg?.password),
-          email: cfg?.email || "",
+          configured: Boolean(cfg?.email && cfg?.password) || accounts.length > 0,
+          email: cfg?.email || accounts[0]?.email || "",
+          accounts,
         }));
       });
 
       server.middlewares.use("/api/blomp/disconnect", async (req, res) => {
         res.setHeader("Content-Type", "application/json");
-        blompSessionCache = null;
-        if (blompRcloneHttpProc) {
-          try { blompRcloneHttpProc.kill("SIGKILL"); } catch {}
-          blompRcloneHttpProc = null;
+        const parsed = url.parse(req.url, true);
+        let targetEmail = (parsed.query.email || "").toString().trim();
+        if (!targetEmail && req.method === "POST") {
+          try {
+            const body = await readJsonBody(req);
+            targetEmail = (body?.email || "").toString().trim();
+          } catch {}
         }
+
+        if (targetEmail) {
+          const key = targetEmail.toLowerCase();
+          blompSessionMap.delete(key);
+          const srv = blompRcloneServers.get(key);
+          if (srv?.proc) {
+            try { srv.proc.kill("SIGKILL"); } catch {}
+          }
+          blompRcloneServers.delete(key);
+          const remoteName = getBlompRemoteName(targetEmail);
+          try {
+            execFile(getRcloneBinary(), ["config", "delete", remoteName], { timeout: 5000 }, () => {});
+          } catch {}
+          const store = loadAllBlompConfigs();
+          delete store.accounts[key];
+          if ((store.activeEmail || "").toLowerCase() === key) {
+            store.activeEmail = Object.values(store.accounts)[0]?.email || "";
+          }
+          if (Object.keys(store.accounts).length === 0) {
+            if (fs.existsSync(BLOMP_CONFIG_PATH)) {
+              try { fs.unlinkSync(BLOMP_CONFIG_PATH); } catch {}
+            }
+          } else {
+            saveAllBlompConfigs(store);
+          }
+          return res.end(JSON.stringify({ disconnected: true, email: targetEmail }));
+        }
+
+        // Disconnect all Blomp accounts
+        blompSessionMap.clear();
+        for (const srv of blompRcloneServers.values()) {
+          if (srv?.proc) {
+            try { srv.proc.kill("SIGKILL"); } catch {}
+          }
+        }
+        blompRcloneServers.clear();
         try {
           execFile(getRcloneBinary(), ["config", "delete", "blomp"], { timeout: 5000 }, () => {});
         } catch {}
@@ -2842,18 +2991,21 @@ async function resolveDirectVideoUrl(rawUrl) {
       server.middlewares.use("/api/blomp/scan", async (req, res) => {
         res.setHeader("Content-Type", "application/json");
         try {
-          let session = await getActiveBlompSession(false);
+          const parsed = url.parse(req.url, true);
+          const targetEmail = (parsed.query.email || "").toString().trim();
+          let session = await getActiveBlompSession(false, targetEmail);
           if (!session) {
             return res.end(JSON.stringify({ items: [], error: "Blomp not connected" }));
           }
-          ensureBlompRcloneHttpServer(session.email);
+          await ensureBlompRcloneHttpServer(session.email);
+          const remoteName = getBlompRemoteName(session.email);
           const videoExtRe = /\.(mp4|mkv|avi|mov|wmv|webm|flv|m4v|ts)$/i;
 
           // Primary: Rclone Swift lsjson (handles large Swift DLO/SLO segments & nested folders)
           const rcloneItems = await new Promise((resolve) => {
             execFile(
               getRcloneBinary(),
-              ["lsjson", `blomp:${session.email}`, "-R"],
+              ["lsjson", `${remoteName}:${session.email}`, "-R"],
               { maxBuffer: 10 * 1024 * 1024, timeout: 25000 },
               (err, stdout) => {
                 if (err || !stdout) return resolve(null);
@@ -2863,9 +3015,10 @@ async function resolveDirectVideoUrl(rawUrl) {
                     arr
                       .filter((o) => !o.IsDir && o.Path && videoExtRe.test(o.Path))
                       .map((o) => ({
-                        ID: `blomp:${o.Path}`,
+                        ID: `blomp:${session.email}:${o.Path}`,
                         Name: path.basename(o.Path),
                         Path: o.Path,
+                        AccountEmail: session.email,
                         Size: Number(o.Size || 0),
                         ModTime: o.ModTime || "",
                         IsDir: false,
@@ -2878,14 +3031,14 @@ async function resolveDirectVideoUrl(rawUrl) {
             );
           });
           if (Array.isArray(rcloneItems)) {
-            return res.end(JSON.stringify({ items: rcloneItems, ok: true, via: "rclone-swift" }));
+            return res.end(JSON.stringify({ items: rcloneItems, email: session.email, ok: true, via: "rclone-swift" }));
           }
 
           // Fallback: Direct OpenStack Swift REST API
           const containerUrl = `${session.storageUrl}/${encodeURIComponent(session.email)}?format=json`;
           let listRes = await fetch(containerUrl, { headers: { "X-Auth-Token": session.authToken } });
           if (listRes.status === 401) {
-            session = await getActiveBlompSession(true);
+            session = await getActiveBlompSession(true, session.email);
             listRes = await fetch(containerUrl, { headers: { "X-Auth-Token": session.authToken } });
           }
           if (!listRes.ok) {
@@ -2895,14 +3048,15 @@ async function resolveDirectVideoUrl(rawUrl) {
           const items = (Array.isArray(objects) ? objects : [])
             .filter((o) => o && o.name && videoExtRe.test(o.name))
             .map((o) => ({
-              ID: `blomp:${o.name}`,
+              ID: `blomp:${session.email}:${o.name}`,
               Name: path.basename(o.name),
               Path: o.name,
+              AccountEmail: session.email,
               Size: Number(o.bytes || 0),
               ModTime: o.last_modified || "",
               IsDir: false,
             }));
-          return res.end(JSON.stringify({ items, ok: true }));
+          return res.end(JSON.stringify({ items, email: session.email, ok: true }));
         } catch (e) {
           return res.end(JSON.stringify({ items: [], error: e.message }));
         }
@@ -2910,7 +3064,8 @@ async function resolveDirectVideoUrl(rawUrl) {
 
       server.middlewares.use("/api/blomp-range-proxy", async (req, res) => {
         const parsed = url.parse(req.url, true);
-        const objPath = (parsed.query.path || "").toString().replace(/^\/+/, "");
+        const explicitAccount = (parsed.query.account || "").toString().trim();
+        const { email: targetAccountEmail, objPath } = parseBlompTarget((parsed.query.path || "").toString(), explicitAccount);
         if (!objPath) {
           res.statusCode = 400;
           return res.end("Missing Blomp object path");
@@ -2925,7 +3080,7 @@ async function resolveDirectVideoUrl(rawUrl) {
         res.on("close", onClose);
 
         try {
-          let session = await getActiveBlompSession(false);
+          let session = await getActiveBlompSession(false, targetAccountEmail);
           if (!session) {
             res.statusCode = 401;
             return res.end("Blomp not connected");
@@ -2941,7 +3096,7 @@ async function resolveDirectVideoUrl(rawUrl) {
             signal: abortCtrl.signal,
           });
           if (upRes.status === 401) {
-            session = await getActiveBlompSession(true);
+            session = await getActiveBlompSession(true, session.email);
             headers["X-Auth-Token"] = session.authToken;
             upRes = await fetch(targetUrl, {
               method: req.method === "HEAD" ? "HEAD" : "GET",
@@ -3896,28 +4051,36 @@ async function resolveDirectVideoUrl(rawUrl) {
           let resolvedFileId = queryFileId || (gdriveMatch ? gdriveMatch[1] : "");
           let cleanStreamUrl = "";
 
-          // Direct Blomp Rclone Swift (127.0.0.1:8081) -> Swift REST Proxy Fallback
+          // Direct Blomp Rclone Swift -> Swift REST Proxy Fallback (supports multi-account)
           if (rawVideoUrl.startsWith("blomp://") || rawVideoUrl.includes("/api/blomp-range-proxy")) {
             const addr = server.httpServer && typeof server.httpServer.address === "function" ? server.httpServer.address() : null;
             const port = (addr && typeof addr === "object" && addr.port) ? addr.port : 3000;
-            const blompObjPath = rawVideoUrl.startsWith("blomp://")
+            const parsedQuery = rawVideoUrl.includes("/api/blomp-range-proxy") ? url.parse(rawVideoUrl, true).query : {};
+            const rawBlompPath = rawVideoUrl.startsWith("blomp://")
               ? rawVideoUrl.slice("blomp://".length)
-              : (url.parse(rawVideoUrl, true).query.path || "").toString();
-            ensureBlompRcloneHttpServer();
-            for (let i = 0; i < 16; i++) {
-              if (await isPortOpen(8081)) break;
-              await new Promise((r) => setTimeout(r, 250));
+              : (parsedQuery.path || "").toString();
+            const { email: blompAccountEmail, objPath: blompObjPath } = parseBlompTarget(rawBlompPath, (parsedQuery.account || "").toString());
+            const blompPort = await ensureBlompRcloneHttpServer(blompAccountEmail);
+            let rcloneBlompAlive = false;
+            if (blompPort) {
+              for (let i = 0; i < 16; i++) {
+                if (await isPortOpen(blompPort)) {
+                  rcloneBlompAlive = true;
+                  break;
+                }
+                await new Promise((r) => setTimeout(r, 250));
+              }
             }
-            const rcloneBlompAlive = await isPortOpen(8081);
             if (rcloneBlompAlive) {
               const safeBlompPath = blompObjPath.split("/").map(encodeURIComponent).join("/");
-              cleanStreamUrl = `http://127.0.0.1:8081/${safeBlompPath}`;
+              cleanStreamUrl = `http://127.0.0.1:${blompPort}/${safeBlompPath}`;
             } else {
-              cleanStreamUrl = `http://127.0.0.1:${port}/api/blomp-range-proxy?path=${encodeURIComponent(blompObjPath)}`;
+              const acctParam = blompAccountEmail ? `&account=${encodeURIComponent(blompAccountEmail)}` : "";
+              cleanStreamUrl = `http://127.0.0.1:${port}/api/blomp-range-proxy?path=${encodeURIComponent(blompObjPath)}${acctParam}`;
             }
             authToken = "";
             if (!resolvedFileId) {
-              resolvedFileId = `blomp_${crypto.createHash("md5").update(blompObjPath).digest("hex").slice(0, 12)}`;
+              resolvedFileId = `blomp_${crypto.createHash("md5").update(`${blompAccountEmail}:${blompObjPath}`).digest("hex").slice(0, 12)}`;
             }
           } else if (rawVideoUrl.startsWith("onedrive://")) {
             const odPath = rawVideoUrl.slice("onedrive://".length).replace(/^\/+/, "");

@@ -751,7 +751,16 @@ function CloudStorageHub() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {drives.map((drive) => {
-                const driveMovieCount = movies.filter((m) => m.source === drive.type).length;
+                const driveMovieCount =
+                  drive.type === "blomp" && drive.accountEmail
+                    ? movies.filter(
+                        (m) =>
+                          m.source === "blomp" &&
+                          (m.streamUrl?.toLowerCase().includes(drive.accountEmail.toLowerCase()) ||
+                            m.id.toLowerCase().includes(drive.accountEmail.toLowerCase()) ||
+                            !m.streamUrl?.includes("@"))
+                      ).length
+                    : movies.filter((m) => m.source === drive.type).length;
                 const displayCount = drive.type === "gdrive" ? scannedSummary.videoCount : driveMovieCount;
                 const displayBytes = drive.type === "gdrive" ? (scannedSummary.bytes || 0) : (drive.usedBytes || 0);
                 const folderStorageFormatted = formatCapacity(displayBytes);
