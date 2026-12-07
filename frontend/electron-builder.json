@@ -87,9 +87,13 @@
     ]
   },
   "nsis": {
+    "artifactName": "CloudStreamX-Setup-${version}.${ext}",
     "oneClick": false,
     "allowToChangeInstallationDirectory": true,
     "createDesktopShortcut": true,
     "createStartMenuShortcut": true
+  },
+  "portable": {
+    "artifactName": "CloudStreamX-Portable-${version}.${ext}"
   }
 }

@@ -60,6 +60,7 @@ interface CloudStorageState {
   selectedFilter: "all" | "gdrive" | "blomp" | "terabox" | "onedrive" | "webdav" | "4k";
   setSelectedFilter: (filter: "all" | "gdrive" | "blomp" | "terabox" | "onedrive" | "webdav" | "4k") => void;
   connectDrive: (type: "gdrive" | "blomp" | "terabox" | "onedrive" | "webdav", details?: Partial<ICloudDrive>) => void;
+  renameDrive: (id: string, name: string) => void;
   updateDriveUsage: (typeOrId: string, usedBytes: number, totalBytes?: number) => void;
   disconnectDrive: (id: string) => void;
   syncDrive: (id: string) => Promise<void>;
@@ -94,7 +95,7 @@ export const useCloudStorageStore = create<CloudStorageState>()(
               d.id === existing.id
                 ? {
                     ...d,
-                    name: details?.name || d.name,
+                    name: d.name || details?.name || d.type,
                     accountEmail: details?.accountEmail || d.accountEmail,
                     usedBytes: details?.usedBytes ?? d.usedBytes,
                     totalBytes: details?.totalBytes ?? d.totalBytes,
@@ -139,6 +140,16 @@ export const useCloudStorageStore = create<CloudStorageState>()(
         };
 
         set({ drives: [...get().drives, newDrive] });
+      },
+
+      renameDrive: (id, name) => {
+        const trimmed = name.trim();
+        if (!trimmed) return;
+        set({
+          drives: get().drives.map((d) =>
+            d.id === id ? { ...d, name: trimmed } : d
+          ),
+        });
       },
 
       disconnectDrive: (id) => {

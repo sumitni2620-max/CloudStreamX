@@ -20,6 +20,7 @@ interface UpdateStoreState {
   downloadedUpdate: ElectronUpdateInfo | null;
   downloadProgress: UpdateDownloadProgress | null;
   isDownloading: boolean;
+  downloadError: string | null;
   popupDismissed: boolean;
   checking: boolean;
   setCurrentVersion: (v: string) => void;
@@ -27,17 +28,19 @@ interface UpdateStoreState {
   setDownloadedUpdate: (info: ElectronUpdateInfo | null) => void;
   setDownloadProgress: (progress: UpdateDownloadProgress | null) => void;
   setIsDownloading: (isDownloading: boolean) => void;
+  setDownloadError: (err: string | null) => void;
   dismissPopup: () => void;
   reopenPopup: () => void;
   setChecking: (checking: boolean) => void;
 }
 
 export const useUpdateStore = create<UpdateStoreState>((set) => ({
-  currentVersion: "0.5.5",
+  currentVersion: "0.5.6",
   availableUpdate: null,
   downloadedUpdate: null,
   downloadProgress: null,
   isDownloading: false,
+  downloadError: null,
   popupDismissed: false,
   checking: false,
   setCurrentVersion: (currentVersion) => set({ currentVersion }),
@@ -55,6 +58,7 @@ export const useUpdateStore = create<UpdateStoreState>((set) => ({
   setDownloadProgress: (downloadProgress) =>
     set({ downloadProgress, isDownloading: Boolean(downloadProgress) }),
   setIsDownloading: (isDownloading) => set({ isDownloading }),
+  setDownloadError: (downloadError) => set({ downloadError, isDownloading: false }),
   dismissPopup: () => set({ popupDismissed: true }),
   reopenPopup: () => set({ popupDismissed: false }),
   setChecking: (checking) => set({ checking }),

@@ -34,6 +34,7 @@ import { autoSyncDriveFolder } from "@/lib/services/cloudAutoSync";
 import { GoogleDriveService } from "@/lib/services/cloud/googleDrive.service";
 import { createFileRoute } from "@tanstack/react-router";
 import {
+  Check,
   CheckCircle2,
   Cloud,
   Film,
@@ -42,6 +43,7 @@ import {
   HardDrive,
   Info,
   Layers,
+  Pencil,
   Play,
   Plus,
   RefreshCw,
@@ -51,6 +53,7 @@ import {
   Sparkles,
   Trash2,
   Tv,
+  X,
   Zap,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -68,6 +71,7 @@ function CloudStorageHub() {
     selectedFilter,
     setSelectedFilter,
     connectDrive,
+    renameDrive,
     disconnectDrive,
     syncDrive,
   } = useCloudStorageStore();
@@ -81,6 +85,8 @@ function CloudStorageHub() {
   const [isAddDriveOpen, setIsAddDriveOpen] = useState(false);
   const [isFolderBrowserOpen, setIsFolderBrowserOpen] = useState(false);
   const [folderBrowserDriveKey, setFolderBrowserDriveKey] = useState("gdrive");
+  const [editingDriveId, setEditingDriveId] = useState<string | null>(null);
+  const [editingDriveName, setEditingDriveName] = useState("");
   const [selectedMovie, setSelectedMovie] = useState<ICloudMovie | null>(null);
   const [isTmdbModalOpen, setIsTmdbModalOpen] = useState(false);
   const [tmdbApiKeyInput, setTmdbApiKeyInput] = useState(() => {
@@ -307,8 +313,10 @@ function CloudStorageHub() {
   }, [drives.length]);
 
   useEffect(() => {
-    autoSyncDriveFolder();
-    const timer = setInterval(() => autoSyncDriveFolder(), 45_000);
+    if (useCloudStorageStore.getState().movies.length === 0) {
+      autoSyncDriveFolder();
+    }
+    const timer = setInterval(() => autoSyncDriveFolder(), 300_000);
     const onVisibility = () => {
       if (document.visibilityState === "visible") autoSyncDriveFolder();
     };
@@ -757,6 +765,8 @@ function CloudStorageHub() {
                     : drive.type === "onedrive"
                     ? "OneDrive"
                     : "WebDAV";
+                const displayName = drive.name || serviceLabel;
+                const isEditingName = editingDriveId === drive.id;
 
                 return (
                   <Card key={drive.id} className="bg-zinc-950/80 border-zinc-800 backdrop-blur-md overflow-hidden relative group">
@@ -781,11 +791,73 @@ function CloudStorageHub() {
                           <Cloud className="w-5 h-5 text-purple-400" />
                         )}
                       </div>
-                      <div>
-                        <CardTitle className="text-base text-white font-bold flex items-center gap-2">
-                          {serviceLabel}
-                          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                        </CardTitle>
+                      <div className="min-w-0 flex-1">
+                        {isEditingName ? (
+                          <div className="flex items-center gap-1.5">
+                            <Input
+                              value={editingDriveName}
+                              onChange={(e) => setEditingDriveName(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  const trimmed = editingDriveName.trim();
+                                  if (trimmed) {
+                                    renameDrive(drive.id, trimmed);
+                                    toast.success(`Drive renamed to "${trimmed}"`);
+                                  }
+                                  setEditingDriveId(null);
+                                } else if (e.key === "Escape") {
+                                  setEditingDriveId(null);
+                                }
+                              }}
+                              autoFocus
+                              maxLength={40}
+                              className="h-7 px-2 text-sm font-bold bg-zinc-900 border-emerald-500/60 text-white"
+                              placeholder="Enter drive name"
+                            />
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => {
+                                const trimmed = editingDriveName.trim();
+                                if (trimmed) {
+                                  renameDrive(drive.id, trimmed);
+                                  toast.success(`Drive renamed to "${trimmed}"`);
+                                }
+                                setEditingDriveId(null);
+                              }}
+                              className="h-7 w-7 text-emerald-400 hover:bg-zinc-900 shrink-0"
+                              title="Save Drive Name"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => setEditingDriveId(null)}
+                              className="h-7 w-7 text-zinc-400 hover:bg-zinc-900 shrink-0"
+                              title="Cancel"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </Button>
+                          </div>
+                        ) : (
+                          <CardTitle className="text-base text-white font-bold flex items-center gap-2">
+                            <span className="truncate max-w-[150px]" title={displayName}>{displayName}</span>
+                            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => {
+                                setEditingDriveId(drive.id);
+                                setEditingDriveName(displayName);
+                              }}
+                              className="h-6 w-6 text-zinc-500 hover:text-emerald-400 hover:bg-zinc-900 shrink-0"
+                              title="Edit Drive Name"
+                            >
+                              <Pencil className="w-3 h-3" />
+                            </Button>
+                          </CardTitle>
+                        )}
                         <CardDescription className="text-xs text-zinc-400 truncate max-w-[200px]" title={drive.accountEmail || ""}>
                           {drive.accountEmail?.includes("Drive:") ? drive.accountEmail : `Connected: ${serviceLabel}`}
                         </CardDescription>

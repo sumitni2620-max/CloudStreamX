@@ -54,8 +54,11 @@ export function FeaturedCarousel() {
     window.addEventListener("storage", onMetaUpdate);
     document.addEventListener("visibilitychange", onVisibility);
 
-    autoSyncDriveFolder();
-    const timer = setInterval(() => autoSyncDriveFolder(), 45_000);
+    // Only auto-sync on Home mount if no cached movies exist yet; otherwise defer to 5-minute background interval
+    if (useCloudStorageStore.getState().movies.length === 0) {
+      autoSyncDriveFolder();
+    }
+    const timer = setInterval(() => autoSyncDriveFolder(), 300_000);
 
     return () => {
       window.removeEventListener("cloudstreamx:metadata-updated", onMetaUpdate);

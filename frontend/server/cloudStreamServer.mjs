@@ -1296,10 +1296,12 @@ async function resolveDirectVideoUrl(rawUrl) {
             const hw = await detectHostHardware();
             if (hw?.probedEncoders?.nvenc) {
               videoArgs = ["-c:v", "h264_nvenc", "-preset", "p3", "-rc", "vbr", "-cq", "23", "-pix_fmt", "yuv420p"];
+            } else if (hw?.probedEncoders?.qsv) {
+              videoArgs = ["-c:v", "h264_qsv", "-preset", "veryfast", "-global_quality", "23", "-pix_fmt", "nv12"];
             } else if (hw?.probedEncoders?.amf) {
               videoArgs = ["-c:v", "h264_amf", "-usage", "transcoding", "-quality", "speed", "-pix_fmt", "yuv420p"];
             } else {
-              videoArgs = ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "23", "-pix_fmt", "yuv420p"];
+              videoArgs = ["-c:v", "libx264", "-preset", "superfast", "-tune", "zerolatency", "-crf", "23", "-pix_fmt", "yuv420p"];
             }
           }
           const args = [
@@ -1729,6 +1731,7 @@ async function resolveDirectVideoUrl(rawUrl) {
         supportedEngines.push("cpu");
 
         if (hasNvenc) hwEncoderType = "h264_nvenc";
+        else if (hasQsv) hwEncoderType = "h264_qsv";
         else if (hasAmf) hwEncoderType = "h264_amf";
 
         cachedHardwareProfile = {
@@ -1764,6 +1767,11 @@ async function resolveDirectVideoUrl(rawUrl) {
           hwEncoderType = "h264_nvenc";
           console.log("[Kinnema Transcode] Activated NVIDIA NVENC GPU Hardware Acceleration!");
           return "h264_nvenc";
+        }
+        if (hw?.probedEncoders?.qsv) {
+          hwEncoderType = "h264_qsv";
+          console.log("[Kinnema Transcode] Activated Intel QuickSync (QSV) Hardware Acceleration!");
+          return "h264_qsv";
         }
         if (hw?.probedEncoders?.amf) {
           hwEncoderType = "h264_amf";
@@ -1940,10 +1948,18 @@ async function resolveDirectVideoUrl(rawUrl) {
         }
 
         const encoder = isDirectCopy ? null : await getHwEncoder();
-        const useD3d11Decode = !isDirectCopy && process.platform === "win32" && encoder === "h264_amf";
-        if (useD3d11Decode) {
-          // Pin D3D11VA decode to adapter 0 (AMD Radeon) so decode+encode stay on the same GPU
-          args.push("-hwaccel", "d3d11va", "-hwaccel_device", "0");
+        const useHwDecode =
+          !isDirectCopy &&
+          process.platform === "win32" &&
+          requestedHw !== "cpu" &&
+          (encoder === "h264_amf" || encoder === "h264_nvenc" || encoder === "h264_qsv" || requestedHw === "d3d11va");
+        if (useHwDecode) {
+          if (encoder === "h264_amf") {
+            // Pin D3D11VA decode to adapter 0 (AMD Radeon) so decode+encode stay on the same GPU
+            args.push("-hwaccel", "d3d11va", "-hwaccel_device", "0");
+          } else {
+            args.push("-hwaccel", "d3d11va");
+          }
         }
 
         args.push(
@@ -1989,19 +2005,19 @@ async function resolveDirectVideoUrl(rawUrl) {
           scaleFilter = "scale=-2:720";
           videoBitrate = "2500k";
           maxRate = "3M";
-          bufSize = "2M";
+          bufSize = "3M";
         } else if (quality === "1080p") {
           scaleFilter = "";
-          videoBitrate = "4M";
-          maxRate = "5M";
-          bufSize = "4M";
+          videoBitrate = "5500k";
+          maxRate = "8000k";
+          bufSize = "6M";
         } else {
-          // Auto: Smooth 1.3–1.7 Mbps for OneDrive/throttled clouds, 1.8 Mbps for Drive
+          // Auto: Crisp 5 Mbps (up to 7.5 Mbps peak) for Drive/Blomp, 2.5-3.8 Mbps for throttled clouds
           scaleFilter = "";
           const isThrottledCloud = cleanStreamUrl.includes("127.0.0.1:8082") || cleanStreamUrl.startsWith("onedrive://") || cleanStreamUrl.startsWith("terabox://") || cleanStreamUrl.includes(":5244/");
-          videoBitrate = isThrottledCloud ? "1250k" : "1800k";
-          maxRate = isThrottledCloud ? "1650k" : "2400k";
-          bufSize = "4M";
+          videoBitrate = isThrottledCloud ? "2500k" : "5000k";
+          maxRate = isThrottledCloud ? "3800k" : "7500k";
+          bufSize = isThrottledCloud ? "4M" : "6M";
         }
 
         if (scaleFilter && !isDirectCopy) {
@@ -2030,11 +2046,13 @@ async function resolveDirectVideoUrl(rawUrl) {
               "-pix_fmt",
               "yuv420p",
               "-preset",
-              "p3",
+              "p4",
               "-tune",
-              "ll",
+              "hq",
               "-rc",
               "vbr",
+              "-cq",
+              "20",
               "-b:v",
               videoBitrate,
               "-maxrate",
@@ -2042,9 +2060,30 @@ async function resolveDirectVideoUrl(rawUrl) {
               "-bufsize",
               bufSize,
               "-bf",
-              "0",
+              "2",
               "-g",
-              "24"
+              "48"
+            );
+          } else if ((requestedHw === "qsv" || requestedHw === "auto") && encoder === "h264_qsv") {
+            args.push(
+              "-c:v",
+              "h264_qsv",
+              "-pix_fmt",
+              "nv12",
+              "-preset",
+              "veryfast",
+              "-global_quality",
+              "22",
+              "-b:v",
+              videoBitrate,
+              "-maxrate",
+              maxRate,
+              "-bufsize",
+              bufSize,
+              "-bf",
+              "2",
+              "-g",
+              "48"
             );
           } else if ((requestedHw === "amf" || requestedHw === "auto") && encoder === "h264_amf") {
             args.push(
@@ -2055,9 +2094,9 @@ async function resolveDirectVideoUrl(rawUrl) {
               "-usage",
               "transcoding",
               "-quality",
-              "speed",
+              "balanced",
               "-rc",
-              "cbr",
+              "vbr_peak",
               "-b:v",
               videoBitrate,
               "-maxrate",
@@ -2065,11 +2104,11 @@ async function resolveDirectVideoUrl(rawUrl) {
               "-bufsize",
               bufSize,
               "-bf",
-              "0",
+              "2",
               "-g",
-              "24",
+              "48",
               "-header_spacing",
-              "24",
+              "48",
               "-pix_fmt",
               "yuv420p"
             );
@@ -2078,7 +2117,7 @@ async function resolveDirectVideoUrl(rawUrl) {
               "-c:v",
               "libx264",
               "-preset",
-              "ultrafast",
+              "superfast",
               "-tune",
               "zerolatency",
               "-threads",
@@ -2089,10 +2128,8 @@ async function resolveDirectVideoUrl(rawUrl) {
               maxRate,
               "-bufsize",
               bufSize,
-              "-bf",
-              "0",
               "-g",
-              "24",
+              "48",
               "-pix_fmt",
               "yuv420p"
             );
@@ -2100,9 +2137,9 @@ async function resolveDirectVideoUrl(rawUrl) {
 
           args.push(
             "-g",
-            "24",
+            "48",
             "-keyint_min",
-            "24",
+            "48",
             "-sc_threshold",
             "0",
             "-avoid_negative_ts",
@@ -2134,9 +2171,6 @@ async function resolveDirectVideoUrl(rawUrl) {
           stdio: ["ignore", "pipe", "pipe"],
           windowsHide: true,
         });
-        if (ffmpegProc.pid) {
-          try { os.setPriority(ffmpegProc.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch {}
-        }
 
         // 1MB stdout highWaterMark + TCP backpressure pacing keeps CPU/GPU cool once browser buffer is full
         if (ffmpegProc.stdout) ffmpegProc.stdout.highWaterMark = 1024 * 1024;

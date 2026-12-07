@@ -36,10 +36,17 @@ function getPreviousVideoIds(): string[] {
  * When a new movie is uploaded or an existing movie is deleted, it immediately
  * fetches TMDB metadata (or temporary fallback), saves to cloud_metadata, and updates banners.
  */
+function isPlaybackActive(): boolean {
+  if (typeof document === "undefined") return false;
+  const videos = Array.from(document.querySelectorAll("video"));
+  return videos.some((v) => !v.paused && !v.ended) || videos.length > 0;
+}
+
 export async function autoSyncDriveFolder(force = false): Promise<void> {
   if (typeof window === "undefined" || isAutoSyncing) return;
+  if (!force && isPlaybackActive()) return;
   const now = Date.now();
-  if (!force && now - lastAutoSyncAt < 30_000) return;
+  if (!force && now - lastAutoSyncAt < 300_000) return;
 
   isAutoSyncing = true;
   lastAutoSyncAt = now;

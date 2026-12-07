@@ -26,12 +26,14 @@ export function UpdatePromptModal() {
     downloadedUpdate,
     downloadProgress,
     isDownloading,
+    downloadError,
     popupDismissed,
     setCurrentVersion,
     setAvailableUpdate,
     setDownloadedUpdate,
     setDownloadProgress,
     setIsDownloading,
+    setDownloadError,
     dismissPopup,
   } = useUpdateStore();
 
@@ -59,8 +61,8 @@ export function UpdatePromptModal() {
     const onDownloaded = (_event: any, info: ElectronUpdateInfo) => {
       if (info?.version) setDownloadedUpdate(info);
     };
-    const onError = () => {
-      setIsDownloading(false);
+    const onError = (_event: any, msg: string) => {
+      setDownloadError(msg || "Download failed. Please try again.");
     };
 
     api.on?.("update-available", onAvailable);
@@ -80,6 +82,7 @@ export function UpdatePromptModal() {
     setDownloadedUpdate,
     setDownloadProgress,
     setIsDownloading,
+    setDownloadError,
   ]);
 
   const activeUpdate = downloadedUpdate || availableUpdate;
@@ -93,9 +96,14 @@ export function UpdatePromptModal() {
 
   const handleDownloadNow = () => {
     const api = (window as any).electronAPI;
+    setDownloadError(null);
     setIsDownloading(true);
-    api?.invoke?.("app:download-update").catch(() => {
-      setIsDownloading(false);
+    api?.invoke?.("app:download-update").then((res: any) => {
+      if (res && res.ok === false && res.error) {
+        setDownloadError(res.error);
+      }
+    }).catch((err: any) => {
+      setDownloadError(err?.message || "Download failed");
     });
   };
 
@@ -156,6 +164,13 @@ export function UpdatePromptModal() {
             {cleanNotes}
           </p>
         </div>
+
+        {/* Download Error Notice */}
+        {downloadError && !downloadedUpdate && (
+          <div className="mt-4 rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+            {downloadError}
+          </div>
+        )}
 
         {/* Live Download Progress Bar */}
         {isDownloading && !downloadedUpdate && (
