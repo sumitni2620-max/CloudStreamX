@@ -1,95 +1,232 @@
-# CloudStreamX
+<p align="center">
+  <img src="assets/cloudstreamx-banner.svg" alt="CloudStreamX â€” Your cloud library. One cinema." width="100%" />
+</p>
 
-A lightweight, personal cloud cinema streaming platform for Windows (Electron + React + Node.js) that streams movies directly from your cloud drives with GPU hardware acceleration, external `libmpv` & VLC support, and Mobile / Android TV Wi-Fi streaming.
+<h1 align="center">CloudStreamX</h1>
 
-Setup video link-
-Join Our Telegram channel
-https://t.me/sktechies
----
+<p align="center">
+  <strong>Connect your cloud drives, build your personal media library, and stream from one clean interface.</strong>
+</p>
 
-## Key Features
+<p align="center">
+  <code>React 19</code> Â· <code>TypeScript</code> Â· <code>Vite</code> Â· <code>Electron</code> Â· <code>Capacitor</code> Â· <code>Shaka Player</code>
+</p>
 
-### 1. Multi-Cloud Drive Support
-- **Google Drive (OAuth + Rclone Engine):** Connect via Rclone with optional personal Google Cloud OAuth `Client ID` & `Client Secret` for unthrottled `<5s` remote MKV seeking and instant cached folder browsing.
-- **Blomp Cloud Storage (Multi-Account OpenStack Swift + Rclone):** Connect **2 or more Blomp accounts** simultaneously. Each account gets its own Rclone Swift remote, pre-warmed HTTP server at boot, `2M` fast-start chunking (`32M` read-ahead), and `206` Range proxy.
-- **Microsoft OneDrive:** Direct Rclone integration with streaming support.
-- **Edit Drive Name:** Click the **Pencil** icon on any drive card in **Cloud Drives** to give each drive a custom label (e.g., `4K Movies`, `Anime Drive`).
-- **Smart Background Sync:** Auto-sync pauses automatically while a video is playing and runs on a 5-minute cooldown so it never causes playback buffering.
+<p align="center">
+  <a href="https://github.com/sumitni2620-max/CloudStreamX">GitHub repository</a>
+  &nbsp;Â·&nbsp;
+  <a href="https://t.me/sktechies">Telegram updates</a>
+</p>
 
-### 2. Built-in Player & Hardware Acceleration
-- **Shaka MSE / HTML5 Player:** Smooth seeking, watch progress auto-save, playback speed (`0.5x`–`2x`), volume boost, aspect ratio & video EQ controls, and multi-track audio/subtitle selection.
-- **Hardware-Accelerated FFmpeg Bridge:** Supports **NVIDIA NVENC (`h264_nvenc`)**, **Intel QuickSync (`h264_qsv`)**, **AMD AMF (`h264_amf`)**, **Windows D3D11VA** hardware decode, and fast `superfast` + `zerolatency` `libx264` CPU fallback.
-- **Zero-Transcode Direct Copy (`-c:v copy`):** Remuxes compatible video streams without re-encoding video frames.
-
-### 3. Fallback Players (Zero-FFmpeg GPU Decoding)
-When you want **0% FFmpeg CPU/RAM** or a file has heavy 10-bit HEVC / AV1 / Dolby AC3/DTS codecs:
-1. **External `libmpv` Player (`Play libmpv (0% FFmpeg)`):**
-   - Click **Play libmpv (0% FFmpeg)** in the top bar of the in-app player.
-   - Immediately kills any active `ffmpeg.exe` process, saves your current timestamp, and opens a standalone `mpv` window with GPU hardware decoding (`--hwdec=auto-safe`, `--profile=fast`), `200 MiB` cache (`--demuxer-max-bytes=200MiB`), and fast startup (`--cache-pause-initial=no`).
-2. **External Desktop VLC (`VLC` / `Launch in Desktop VLC Media Player`):**
-   - Launches installed `vlc.exe` with GPU hardware decoding (`--avcodec-hw=any --network-caching=3000`) and **0% FFmpeg**.
-3. **Google Drive Web Preview:**
-   - Available inside the player error/fallback panel for Google Drive files.
-
-### 4. Smart TMDB Metadata & Library UI
-- **TMDB Enrichment:** Enter your TMDB API Key / Read Access Token to automatically fetch posters, backdrops, ratings, genres, director, cast, and synopses.
-- **Fix Match:** Click **Fix Match** on any movie banner to manually search and bind the correct TMDB title.
-- **Watchlist & Continue Watching:** Tracks playback progress and saves favorites locally.
+<p align="center"><em>Bring your own storage. Keep your library yours.</em></p>
 
 ---
 
-## Troubleshooting: If a Video Doesn't Play or Buffers
+## What is CloudStreamX?
 
-If a movie fails to start, shows an expired link/token error, or needs a fresh scan, follow these steps in the **Cloud Drives** menu:
+CloudStreamX is a cross-platform media player for browsing and streaming video files from cloud storage you connect yourself. It combines cloud-drive browsing, a poster-based library, TMDB details, and a built-in player, with desktop and mobile project targets in the source tree.
 
-1. **Go to `Cloud Drives`:** Click **Cloud Drives** in the top navigation bar.
-2. **Re-scan Movies:**
-   - Click **Sync Movies** on the specific drive card, **or**
-   - Click **Browse Folders** → select your folder → click **Scan** to refresh the file list and IDs.
-3. **Disconnect & Reconnect the Drive:**
-   - Click the **Trash** icon (**Disconnect Service**) on the drive card to clear stale mount processes and tokens for that drive.
-   - Click **Connect Cloud** (or **Connect Cloud Drive**) and sign in / reconnect your drive.
-4. **Purge Old Data (Full Clean Reset):**
-   - If stale tokens, old Rclone daemons, or corrupted caches persist, click **Purge Old Data** in the **Cloud Drives** header.
-   - This wipes all saved cloud tokens, `cloud_metadata` caches, `localStorage` keys, and resets background daemons so you can **Connect Cloud** from a 100% clean state.
-5. **Switch to a Fallback Player:**
-   - Inside the player, click **Play libmpv (0% FFmpeg)** in the top bar, or click the **VLC** button to play directly with GPU hardware decoding.
+CloudStreamX is a client for your own storage. It does not provide a movie or TV catalogue.
 
----
+## At a glance
 
-## Mobile & Android TV VLC Streaming (Over Wi-Fi)
+| Cloud connections | Library and playback | Other ways to watch |
+| --- | --- | --- |
+| Google Drive Â· Blomp Â· OneDrive Â· TeraBox Â· WebDAV | TMDB artwork and details Â· search Â· favorites Â· watch progress Â· subtitles | Electron desktop Â· Capacitor Android/iOS projects Â· VLC over local Wi-Fi |
 
-You can copy any movie link on your PC and stream it directly in **VLC for Android / iOS / Android TV** with **~1–5% PC CPU** (0% FFmpeg) and **~5–15% Mobile/TV CPU** (hardware decoding 10-bit HEVC & AV1):
+## Features
 
-1. Keep **CloudStreamX** open on your PC.
-2. Make sure your **PC and Phone / Android TV are on the same Wi-Fi** (or connected via your Phone/PC Hotspot).
-3. Open any movie banner in CloudStreamX and click **Copy Link** (or click **Copy Stream Link** inside the player).
-   - CloudStreamX automatically generates a Wi-Fi LAN URL (`http://<PC-LAN-IP>:<PORT>/api/lan-stream?...` or direct cloud HTTPS URL).
-4. On your Phone or Android TV, open **VLC** → **More / Browse → Streams (Open Network Stream)** → paste the link → **Play**.
+### One library for your drives
 
-### Wi-Fi / Firewall Checklist (If Mobile VLC Won't Connect)
-- **Windows Network Profile:** Open **Windows Settings → Network & Internet → Wi-Fi → your Wi-Fi name** and set **Network profile type** to **Private** *(Windows defaults Wi-Fi to Public, which blocks inbound connections even if Private Firewall is off)*.
-- **Windows Firewall:** Allow `CloudStreamX.exe` on **Private / Public** networks if prompted.
-- **Router AP / Client Isolation:** Make sure **AP Isolation / Client Isolation / Block Relay** is **Disabled** in your router settings (and avoid Guest Wi-Fi).
-  - *Tip if AP Isolation is locked ON:* Connect your Phone to your Fiber router Wi-Fi, turn on **Mobile Hotspot (Wi-Fi Sharing)** on your Phone, and connect your Android TV to your Phone's Hotspot.
+- Connect Google Drive, Blomp, Microsoft OneDrive, TeraBox, or a WebDAV/NAS endpoint.
+- Browse folders, scan video files, sync a library, and give connected drives custom names.
+- Use Google OAuth/Rclone support, provider sign-in flows, or WebDAV credentials depending on the service.
+- Stream from the connected source using range requests and provider-specific buffering paths. Playback quality depends on the file, provider, network, and device.
 
----
+### A cinema-style media experience
 
-## Development & Build
+- Enrich scanned files with TMDB posters, backdrops, ratings, genres, cast, director, and synopses.
+- Find the right title with manual **Fix Match** search.
+- Browse movies, series, seasons, and episodes in a visual library.
+- Keep favorites and continue-watching progress in local app storage.
 
-```bash
-cd frontend
-npm install
+### Flexible playback
 
-# Run Vite dev server
-npm run dev
+- Built-in Shaka/HTML5 playback with seeking, playback-speed controls, and audio/subtitle track selection where the source supports them.
+- HLS playback and codec-specific paths, including HEVC support in compatible environments.
+- Open difficult files in external mpv or VLC when installed.
+- Optional FFmpeg processing and direct-copy paths are available for compatible media and configured builds.
 
-# Compile Electron + Vite + Package Windows (Setup + Portable)
-npm run electron:build:win
+### More than a player
 
-# Package Portable .exe only
-npx electron-builder --win portable
+- Subtitle search and download integrations.
+- Multi-language interface resources.
+- A local plugin framework.
+- **Experimental:** watch-together rooms and device sync using Nostr.
+
+## Screenshots
+
+<p align="center">
+  <img src="assets/screenshots/home-library.jpg" alt="CloudStreamX home screen and cloud movie library" width="100%" />
+</p>
+
+<table>
+  <tr>
+    <td width="50%"><img src="assets/screenshots/cloud-drives.jpg" alt="Connected cloud drives overview" width="100%" /></td>
+    <td width="50%"><img src="assets/screenshots/connection-flow.jpg" alt="Google Drive connection settings" width="100%" /></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="assets/screenshots/movie-details.jpg" alt="Movie details, synopsis, and cast" width="100%" /></td>
+    <td width="50%"><img src="assets/screenshots/player-controls.jpg" alt="Video player controls and playback status" width="100%" /></td>
+  </tr>
+</table>
+
+## How it fits together
+
+```mermaid
+flowchart LR
+  subgraph Cloud[Your cloud storage]
+    GD[Google Drive]
+    BL[Blomp]
+    OD[OneDrive]
+    TB[TeraBox]
+    WD[WebDAV / NAS]
+  end
+
+  subgraph App[CloudStreamX on your device]
+    UI[React library and settings]
+    API[Local cloud and stream services]
+    PLAYER[Shaka / HTML5 player]
+    EXT[Optional mpv or VLC]
+    DATA[Local library state]
+  end
+
+  META[TMDB metadata] --> UI
+  GD --> API
+  BL --> API
+  OD --> API
+  TB --> API
+  WD --> API
+  API --> PLAYER
+  API --> EXT
+  PLAYER --> DATA
+  UI --> DATA
 ```
 
-## Security & Local Storage
-- All cloud credentials, OAuth tokens, Blomp accounts, and TMDB keys are stored **locally only** in `cloud_metadata/` and the local Rclone config (ignored by `.gitignore`), and can be wiped anytime using **Purge Old Data**.
+Cloud files are requested from the provider you connect; TMDB supplies catalogue metadata. Local app state is used for library preferences and viewing progress.
+
+## Platform targets
+
+| Target | What is in this repository |
+| --- | --- |
+| Web | Vite app and production web build |
+| Windows, macOS, Linux | Electron packaging scripts and builder configuration |
+| Android, iOS | Capacitor project directories and native build configuration |
+| Android TV / VLC clients | A documented local-network stream workflow; this is not a separate TV app target |
+
+Native project files are present, but the exact experience can vary by platform, codec support, and provider. Check the build output on the device you plan to use.
+
+## Get started from source
+
+### Requirements
+
+- Git
+- Node.js compatible with the Vite version in `frontend/package.json`
+- npm for the root utilities and pnpm 10 for the frontend
+- For native builds: Android Studio for Android; Xcode on macOS for iOS
+
+### Install and run the web app
+
+```bash
+git clone https://github.com/sumitni2620-max/CloudStreamX.git
+cd CloudStreamX
+
+# Root utility dependencies
+npm install
+
+# Frontend dependencies and Vite app
+cd frontend
+corepack enable
+pnpm install
+pnpm dev
+```
+
+Use the local URL printed by Vite. To run the desktop app during development, use:
+
+```bash
+pnpm electron:dev
+```
+
+### Build the app
+
+Run these from `frontend/`:
+
+```bash
+pnpm build                 # Web assets
+pnpm electron:build:win    # Windows installer and portable build
+pnpm electron:build:mac    # macOS package
+pnpm electron:build:linux  # Linux package
+```
+
+The Electron packager references extra runtime files in `electron-builder.json`, including Rclone, mpv, FFmpeg, and FFprobe. Make sure the required binaries are available at the configured paths before packaging; the Windows helper below sets up Rclone, but does not install every optional player binary.
+
+### Build the mobile projects
+
+After installing frontend dependencies, build the web assets and sync the native project:
+
+```bash
+pnpm build
+npx cap sync android
+npx cap open android
+```
+
+For iOS, run `npx cap sync ios` and `npx cap open ios` on a Mac with Xcode installed.
+
+## Connect a cloud drive
+
+1. Open **Cloud Drives** and choose **Connect Cloud**.
+2. Select a provider and follow its sign-in or endpoint form.
+3. Browse to a media folder and run **Scan** or **Sync Movies**.
+4. To enrich the library, open **TMDB API** and add your own TMDB API key or read access token.
+
+Provider-specific notes:
+
+- **Google Drive:** Sign in through the OAuth flow. The app also supports a personal Google OAuth client configuration.
+- **Blomp:** Sign in with the Blomp account you want to connect.
+- **OneDrive:** Complete the connection flow shown in the app.
+- **TeraBox:** The connection screen offers direct-login/cookie and Alist bridge options. Treat cookies as credentials.
+- **WebDAV/NAS:** Enter the endpoint URL and, when required, its username and password.
+
+## Optional: Rclone WebDAV bridge on Windows
+
+The repository includes a helper for exposing a configured Google Drive remote as a local WebDAV endpoint:
+
+1. Run `Setup-Rclone-GoogleDrive.bat` and complete the Google sign-in in your browser.
+2. Run `Start-Rclone-4K-Stream.bat` and keep its window open.
+3. In CloudStreamX, connect a **WebDAV / NAS** source at `http://127.0.0.1:8080`.
+
+This helper binds to the local machine. For playback on another device, use CloudStreamX's **Copy Link** flow on a trusted home network and open that link in VLC.
+
+## Troubleshooting
+
+- **A drive or folder looks stale:** reconnect the provider, then scan the folder again.
+- **A stream stops or seeking fails:** check provider access and network stability; try mpv or VLC for files the in-app player cannot decode.
+- **TMDB details are missing:** verify the key/token in **TMDB API**, then retry the match.
+- **VLC on a phone or TV cannot connect:** put both devices on the same private Wi-Fi, allow the app through the host firewall, and turn off guest-network/client isolation.
+
+## Privacy and safe use
+
+- Cloud tokens, provider credentials, TeraBox cookies, and TMDB keys are sensitive. Keep local app data private and never commit credentials to the repository.
+- The app's local streaming service can be used by devices on your network. Keep it on a trusted LAN and do not expose its ports to the public internet.
+- Only connect accounts and stream media you are authorized to access. CloudStreamX does not host or bundle video content.
+
+## Contributing and support
+
+Issues and pull requests are welcome. Include your operating system, the provider, and a short description of the steps to reproduce a problem. Remove access tokens, cookies, and private file links from logs before sharing them.
+
+- [Open an issue](https://github.com/sumitni2620-max/CloudStreamX/issues)
+- [Telegram updates](https://t.me/sktechies)
+
+---
+
+<p align="center"><sub>Made for personal libraries, long playlists, and one more episode.</sub></p>
