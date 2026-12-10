@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/cloudstreamx-banner.svg" alt="CloudStreamX â€” Your cloud library. One cinema." width="100%" />
+  <img src="assets/cloudstreamx-banner.svg" alt="CloudStreamX — Your cloud library. One cinema." width="100%" />
 </p>
 
 <h1 align="center">CloudStreamX</h1>
@@ -9,12 +9,12 @@
 </p>
 
 <p align="center">
-  <code>React 19</code> Â· <code>TypeScript</code> Â· <code>Vite</code> Â· <code>Electron</code> Â· <code>Capacitor</code> Â· <code>Shaka Player</code>
+  <code>React 19</code> · <code>TypeScript</code> · <code>Vite</code> · <code>Electron</code> · <code>Capacitor</code> · <code>Shaka Player</code>
 </p>
 
 <p align="center">
   <a href="https://github.com/sumitni2620-max/CloudStreamX">GitHub repository</a>
-  &nbsp;Â·&nbsp;
+  &nbsp;·&nbsp;
   <a href="https://t.me/sktechies">Telegram updates</a>
 </p>
 
@@ -32,7 +32,7 @@ CloudStreamX is a client for your own storage. It does not provide a movie or TV
 
 | Cloud connections | Library and playback | Other ways to watch |
 | --- | --- | --- |
-| Google Drive Â· Blomp Â· OneDrive Â· TeraBox Â· WebDAV | TMDB artwork and details Â· search Â· favorites Â· watch progress Â· subtitles | Electron desktop Â· Capacitor Android/iOS projects Â· VLC over local Wi-Fi |
+| Google Drive · Blomp · OneDrive · TeraBox · WebDAV | TMDB artwork and details · search · favorites · watch progress · subtitles | Electron desktop · Capacitor Android/iOS projects · VLC over local Wi-Fi |
 
 ## Features
 
