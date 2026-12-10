@@ -10,7 +10,6 @@ A lightweight, personal cloud cinema streaming platform for Windows (Electron + 
 - **Google Drive (OAuth + Rclone Engine):** Connect via Rclone with optional personal Google Cloud OAuth `Client ID` & `Client Secret` for unthrottled `<5s` remote MKV seeking and instant cached folder browsing.
 - **Blomp Cloud Storage (Multi-Account OpenStack Swift + Rclone):** Connect **2 or more Blomp accounts** simultaneously. Each account gets its own Rclone Swift remote, pre-warmed HTTP server at boot, `2M` fast-start chunking (`32M` read-ahead), and `206` Range proxy.
 - **Microsoft OneDrive:** Direct Rclone integration with streaming support.
-- **WebDAV:** Connect any WebDAV media server.
 - **Edit Drive Name:** Click the **Pencil** icon on any drive card in **Cloud Drives** to give each drive a custom label (e.g., `4K Movies`, `Anime Drive`).
 - **Smart Background Sync:** Auto-sync pauses automatically while a video is playing and runs on a 5-minute cooldown so it never causes playback buffering.
 
