@@ -2,6 +2,9 @@
 
 A lightweight, personal cloud cinema streaming platform for Windows (Electron + React + Node.js) that streams movies directly from your cloud drives with GPU hardware acceleration, external `libmpv` & VLC support, and Mobile / Android TV Wi-Fi streaming.
 
+Setup video link-
+Join Our Telegram channel
+https://t.me/sktechies
 ---
 
 ## Key Features
