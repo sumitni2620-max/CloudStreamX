@@ -802,7 +802,7 @@ export function CloudCinemaPlayerModal() {
   const isVideoCopyable =
     Boolean(
       !forceTranscode &&
-      !isLikelyHevc &&
+      (!isLikelyHevc || isDesktopExe || canBrowserPlayHevc) &&
       (rawMediaFilename.toLowerCase().endsWith(".mp4") ||
         rawMediaFilename.toLowerCase().endsWith(".mkv") ||
         resolvedStreamUrl.toLowerCase().includes(".mp4") ||
@@ -1678,14 +1678,51 @@ export function CloudCinemaPlayerModal() {
           })()}
         </div>
 
-        {/* Right: Sleek Close Button */}
-        <button
-          onClick={handleClosePlayer}
-          className="h-10 w-10 rounded-full bg-white/10 hover:bg-red-500/20 hover:border-red-500/40 hover:text-red-300 border border-white/15 text-white/80 active:scale-95 backdrop-blur-xl flex items-center justify-center transition-all shrink-0 cursor-pointer shadow-lg shadow-black/40"
-          title="Close Cinema (Esc)"
-        >
-          <X className="w-5 h-5" />
-        </button>
+        {/* Right: External libmpv Launcher + Sleek Close Button */}
+        <div className="flex items-center gap-2.5 shrink-0">
+          {typeof window !== "undefined" && (window as any).electronAPI?.invoke && (
+            <button
+              onClick={async () => {
+                const startSec = currentTimeRef.current > 1 ? Math.floor(currentTimeRef.current) : 0;
+                const dur = duration || probedQuality?.durationSeconds || videoRef.current?.duration || 0;
+                const baseTitle = displayTitle.includes(" - ") ? displayTitle.split(" - ")[0].trim() : displayTitle;
+                saveWatchProgress([selectedWatchLink, resolvedStreamUrl, displayTitle, baseTitle], currentTimeRef.current, dur);
+                teardownMediaPlayback(videoRef.current || activeVideoElRef.current);
+                fetch("/api/transcode-stop", { method: "POST" }).catch(() => {});
+                toast.loading("Launching External libmpv Player (0% FFmpeg)...", { id: "mpv-launch" });
+                try {
+                  const res = await (window as any).electronAPI.invoke("mpv:play", {
+                    url: resolvedStreamUrl || selectedWatchLink,
+                    title: displayTitle,
+                    startSec,
+                    authToken: activeToken || undefined,
+                  });
+                  if (res?.ok) {
+                    toast.success("External libmpv Launched (0% FFmpeg)", {
+                      id: "mpv-launch",
+                      description: "FFmpeg stopped. Playing with GPU hardware decoding.",
+                    });
+                    clearWatchLink();
+                    return;
+                  }
+                } catch {}
+                toast.error("Failed to launch external libmpv player", { id: "mpv-launch" });
+              }}
+              className="h-9 px-3 rounded-full border bg-white/10 hover:bg-amber-500/20 border-white/15 hover:border-amber-400/50 text-zinc-200 hover:text-amber-300 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer backdrop-blur-xl shadow-lg shadow-black/40"
+              title="Open in separate external libmpv player and kill FFmpeg"
+            >
+              <Zap className="w-3.5 h-3.5 text-amber-400" />
+              <span>Play libmpv (0% FFmpeg)</span>
+            </button>
+          )}
+          <button
+            onClick={handleClosePlayer}
+            className="h-10 w-10 rounded-full bg-white/10 hover:bg-red-500/20 hover:border-red-500/40 hover:text-red-300 border border-white/15 text-white/80 active:scale-95 backdrop-blur-xl flex items-center justify-center transition-all shrink-0 cursor-pointer shadow-lg shadow-black/40"
+            title="Close Cinema (Esc)"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
       </div>
 
       {/* CENTER STAGE & VIDEO VIEWPORT with Multi-Gesture Support */}
@@ -1933,14 +1970,24 @@ export function CloudCinemaPlayerModal() {
               <div className="flex items-center gap-2 pt-1">
                 <Button
                   variant="ghost"
-                  onClick={() => {
-                    const copyUrl = resolvedStreamUrl.startsWith("blomp://")
-                      ? `${window.location.origin}/api/blomp-range-proxy?path=${encodeURIComponent(
-                          resolvedStreamUrl.slice("blomp://".length).replace(/^\/+/, "")
-                        )}`
-                      : resolvedStreamUrl;
+                  onClick={async () => {
+                    let copyUrl = selectedWatchLink || resolvedStreamUrl;
+                    try {
+                      const res = await fetch(`/api/resolve-stream-url?url=${encodeURIComponent(copyUrl)}&lan=1`);
+                      if (res.ok) {
+                        const data = await res.json();
+                        if (data?.streamUrl) copyUrl = data.streamUrl;
+                      }
+                    } catch {}
+                    if (copyUrl.startsWith("blomp://")) {
+                      copyUrl = `${window.location.origin}/api/blomp-range-proxy?path=${encodeURIComponent(
+                        copyUrl.slice("blomp://".length).replace(/^\/+/, "")
+                      )}`;
+                    }
                     navigator.clipboard.writeText(copyUrl);
-                    toast.success("Direct Stream URL copied to clipboard!");
+                    toast.success("VLC Link Copied (PC / Mobile / Android TV)", {
+                      description: `Paste into VLC → Network Stream on same Wi-Fi: ${copyUrl}`,
+                    });
                   }}
                   className="flex-1 border border-zinc-800 hover:bg-zinc-800 text-xs text-zinc-300 font-semibold h-9 gap-1.5"
                 >

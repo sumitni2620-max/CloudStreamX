@@ -36,6 +36,10 @@
       "to": "rclone/rclone.exe"
     },
     {
+      "from": "mpv/mpv.exe",
+      "to": "mpv/mpv.exe"
+    },
+    {
       "from": "../node_modules/@ffmpeg-installer/win32-x64/ffmpeg.exe",
       "to": "ffmpeg/ffmpeg.exe"
     },

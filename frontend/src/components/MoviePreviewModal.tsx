@@ -149,7 +149,7 @@ export function MoviePreviewModal({
   const handleCopyLink = async () => {
     let copyUrl = currentMovie.streamUrl;
     try {
-      const res = await fetch(`/api/resolve-stream-url?url=${encodeURIComponent(copyUrl)}`);
+      const res = await fetch(`/api/resolve-stream-url?url=${encodeURIComponent(copyUrl)}&lan=1`);
       if (res.ok) {
         const data = await res.json();
         if (data?.streamUrl) copyUrl = data.streamUrl;
@@ -165,8 +165,8 @@ export function MoviePreviewModal({
       copyUrl = `${window.location.origin}${copyUrl}`;
     }
     navigator.clipboard.writeText(copyUrl);
-    toast.info("Cloud Stream Link Copied!", {
-      description: "You can paste this direct HTTP link into VLC or PotPlayer.",
+    toast.info("VLC Link Copied (PC / Mobile / Android TV)", {
+      description: `Paste into VLC → Network Stream on same Wi-Fi: ${copyUrl}`,
     });
   };
 

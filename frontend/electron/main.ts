@@ -3,6 +3,7 @@ import * as os from "os";
 import * as path from "path";
 import { pathToFileURL } from "url";
 import { fsIpcHandlers } from "./fs";
+import { registerMpvIpcHandlers, stopEmbeddedMpv } from "./mpvPlayer";
 import { registerTmdbIpcHandlers } from "./tmdb";
 
 let activeBackendOrigin = "http://127.0.0.1:3000";
@@ -74,6 +75,8 @@ function createWindow(): void {
   });
 
   // Video probe handler for desktop cinema player
+  registerMpvIpcHandlers(mainWindow, () => activeBackendOrigin);
+
   ipcMain.handle("media:probeVideo", async (_event, videoUrl: string) => {
     try {
       const res = await fetch(
@@ -204,11 +207,13 @@ app.whenReady().then(() => {
 
 // Quit when all windows are closed, except on macOS
 app.on("window-all-closed", () => {
+  stopEmbeddedMpv();
   if (cleanupBackendFn) cleanupBackendFn();
   if (process.platform !== "darwin") app.quit();
 });
 
 app.on("will-quit", () => {
+  stopEmbeddedMpv();
   if (cleanupBackendFn) cleanupBackendFn();
 });
 

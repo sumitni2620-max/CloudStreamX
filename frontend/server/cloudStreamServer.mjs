@@ -745,6 +745,105 @@ async function resolveDirectVideoUrl(rawUrl) {
         return streamUrl;
       }
 
+      function getLanIpAddress() {
+        try {
+          const nets = os.networkInterfaces();
+          let fallback = "";
+          for (const [name, addrs] of Object.entries(nets)) {
+            if (!Array.isArray(addrs)) continue;
+            const isVirtual = /vethernet|wsl|virtualbox|vmware|hyper-v|docker|loopback|tailscale|zerotier/i.test(name);
+            for (const netInfo of addrs) {
+              if (netInfo.family === "IPv4" && !netInfo.internal && !netInfo.address.startsWith("169.254.")) {
+                if (!isVirtual && (/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(netInfo.address))) {
+                  return netInfo.address;
+                }
+                if (!fallback) fallback = netInfo.address;
+              }
+            }
+          }
+          return fallback;
+        } catch {
+          return "";
+        }
+      }
+
+      function toLanAccessibleUrl(streamUrl) {
+        if (!streamUrl || typeof streamUrl !== "string") return streamUrl;
+        const lanIp = getLanIpAddress();
+        if (!lanIp) return streamUrl;
+        let serverPort = "3000";
+        try {
+          const addr = server.httpServer && typeof server.httpServer.address === "function" ? server.httpServer.address() : null;
+          if (addr && typeof addr === "object" && addr.port) {
+            serverPort = String(addr.port);
+          } else if (activeServerOrigin) {
+            serverPort = new URL(activeServerOrigin).port || "3000";
+          }
+        } catch {}
+        const localServerPrefix1 = `http://127.0.0.1:${serverPort}`;
+        const localServerPrefix2 = `http://localhost:${serverPort}`;
+        if (streamUrl.startsWith(localServerPrefix1) || streamUrl.startsWith(localServerPrefix2)) {
+          return streamUrl.replace(/^http:\/\/(127\.0\.0\.1|localhost):(\d+)/i, `http://${lanIp}:$2`);
+        }
+        if (/^http:\/\/(127\.0\.0\.1|localhost):\d+/i.test(streamUrl)) {
+          return `http://${lanIp}:${serverPort}/api/lan-stream?target=${encodeURIComponent(streamUrl)}`;
+        }
+        return streamUrl;
+      }
+
+      server.middlewares.use("/api/lan-stream", (req, res) => {
+        const parsed = url.parse(req.url, true);
+        const target = (parsed.query.target || "").toString().trim();
+        if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+\//i.test(target)) {
+          res.statusCode = 400;
+          return res.end("Invalid LAN stream target");
+        }
+        let targetUrl;
+        try {
+          targetUrl = new URL(target);
+        } catch {
+          res.statusCode = 400;
+          return res.end("Malformed target URL");
+        }
+
+        const headers = {};
+        if (req.headers.range) headers.Range = req.headers.range;
+        const proxyReq = http.request(
+          {
+            hostname: "127.0.0.1",
+            port: Number(targetUrl.port),
+            path: targetUrl.pathname + targetUrl.search,
+            method: req.method === "HEAD" ? "HEAD" : "GET",
+            headers,
+          },
+          (upRes) => {
+            const outHeaders = {
+              "Accept-Ranges": upRes.headers["accept-ranges"] || "bytes",
+              "Content-Type": upRes.headers["content-type"] || "application/octet-stream",
+              "Access-Control-Allow-Origin": "*",
+            };
+            if (upRes.headers["content-length"]) outHeaders["Content-Length"] = upRes.headers["content-length"];
+            if (upRes.headers["content-range"]) outHeaders["Content-Range"] = upRes.headers["content-range"];
+            if (upRes.headers["content-disposition"]) outHeaders["Content-Disposition"] = upRes.headers["content-disposition"];
+            res.writeHead(upRes.statusCode || 200, outHeaders);
+            if (req.method === "HEAD") {
+              res.end();
+              upRes.resume();
+              return;
+            }
+            upRes.pipe(res);
+          }
+        );
+        proxyReq.on("error", () => {
+          if (!res.headersSent) res.statusCode = 502;
+          try { res.end("LAN stream upstream unavailable"); } catch {}
+        });
+        req.on("close", () => {
+          try { proxyReq.destroy(); } catch {}
+        });
+        proxyReq.end();
+      });
+
       server.middlewares.use("/api/resolve-stream-url", async (req, res) => {
         res.setHeader("Content-Type", "application/json");
         const parsed = url.parse(req.url, true);
@@ -753,8 +852,11 @@ async function resolveDirectVideoUrl(rawUrl) {
           res.statusCode = 400;
           return res.end(JSON.stringify({ error: "Missing video url parameter" }));
         }
-        const streamUrl = await resolveCloudVlcUrl(rawVideoUrl);
-        return res.end(JSON.stringify({ streamUrl }));
+        let streamUrl = await resolveCloudVlcUrl(rawVideoUrl);
+        if (parsed.query.lan === "1" || parsed.query.lan === "true") {
+          streamUrl = toLanAccessibleUrl(streamUrl);
+        }
+        return res.end(JSON.stringify({ streamUrl, lanIp: getLanIpAddress() }));
       });
 
       server.middlewares.use("/api/launch-vlc", async (req, res) => {
@@ -777,9 +879,21 @@ async function resolveDirectVideoUrl(rawUrl) {
         ];
         const vlcPath = vlcCandidates.find((p) => fs.existsSync(p)) || "vlc";
 
-        execFile(vlcPath, [streamUrl], (err) => {
-          if (err) console.warn("VLC spawn notice:", err.message);
+        const vlcProc = spawn(
+          vlcPath,
+          [
+            "--avcodec-hw=any",
+            "--network-caching=3000",
+            "--file-caching=2000",
+            "--no-video-title-show",
+            streamUrl,
+          ],
+          { stdio: "ignore", detached: true }
+        );
+        vlcProc.on("error", (err) => {
+          console.warn("VLC spawn notice:", err.message);
         });
+        vlcProc.unref();
 
         res.setHeader("Content-Type", "application/json");
         return res.end(JSON.stringify({ success: true, launched: true, vlcPath, streamUrl }));
@@ -2026,11 +2140,12 @@ async function resolveDirectVideoUrl(rawUrl) {
           maxRate = "8000k";
           bufSize = "6M";
         } else {
-          // Auto: Crisp 5 Mbps (up to 7.5 Mbps peak) for Drive/Blomp, 2.5-3.8 Mbps for throttled clouds
+          // Auto: Crisp 5 Mbps (up to 7.5 Mbps peak) for Drive, 3-5 Mbps for Blomp/throttled clouds
           scaleFilter = "";
+          const isBlompStream = cleanStreamUrl.includes("/api/blomp-range-proxy") || /^http:\/\/127\.0\.0\.1:8[1-6]\d{2}\//.test(cleanStreamUrl) || cleanStreamUrl.startsWith("blomp://");
           const isThrottledCloud = cleanStreamUrl.includes("127.0.0.1:8082") || cleanStreamUrl.startsWith("onedrive://") || cleanStreamUrl.startsWith("terabox://") || cleanStreamUrl.includes(":5244/");
-          videoBitrate = isThrottledCloud ? "2500k" : "5000k";
-          maxRate = isThrottledCloud ? "3800k" : "7500k";
+          videoBitrate = isThrottledCloud ? "2500k" : isBlompStream ? "3500k" : "5000k";
+          maxRate = isThrottledCloud ? "3800k" : isBlompStream ? "5000k" : "7500k";
           bufSize = isThrottledCloud ? "4M" : "6M";
         }
 
@@ -2776,22 +2891,39 @@ async function resolveDirectVideoUrl(rawUrl) {
           }
 
           const configPath = getRcloneConfigPath();
-          if (!fs.existsSync(configPath)) return 0;
-          const conf = fs.readFileSync(configPath, "utf8");
+          let conf = fs.existsSync(configPath) ? fs.readFileSync(configPath, "utf8") : "";
           const perAccountRemote = getBlompRemoteName(email);
-          const remoteName = conf.includes(`[${perAccountRemote}]`)
-            ? perAccountRemote
-            : conf.includes("[blomp]")
-            ? "blomp"
-            : "";
+          if (!conf.includes(`[${perAccountRemote}]`) && cfg?.password) {
+            try {
+              const bin = getRcloneBinary();
+              await new Promise((resolve) => {
+                execFile(
+                  bin,
+                  [
+                    "config", "create", perAccountRemote, "swift",
+                    "env_auth=false",
+                    `user=${email}`,
+                    `key=${cfg.password}`,
+                    "auth=https://authenticate.blomp.com/v2.0",
+                    "tenant=storage",
+                    "auth_version=2",
+                  ],
+                  { timeout: 15000 },
+                  () => resolve()
+                );
+              });
+              conf = fs.existsSync(configPath) ? fs.readFileSync(configPath, "utf8") : conf;
+            } catch {}
+          }
+          const remoteName = conf.includes(`[${perAccountRemote}]`) ? perAccountRemote : "";
           if (!remoteName) return 0;
 
-          // Assign deterministic port: 8081 for first active Blomp account, 8091+ for additional ones
-          let port = existing?.port || 0;
-          if (!port) {
-            const usedPorts = new Set(Array.from(blompRcloneServers.values()).map((s) => s.port));
-            port = !usedPorts.has(8081) ? 8081 : 8091;
-            while (usedPorts.has(port)) port++;
+          // Pick a free local port (skip any port already in use by another account or orphaned process)
+          const usedPorts = new Set(Array.from(blompRcloneServers.values()).map((s) => s.port));
+          const hashOffset = parseInt(crypto.createHash("md5").update(key).digest("hex").slice(0, 4), 16) % 500;
+          let port = 8100 + hashOffset;
+          while (usedPorts.has(port) || (await isPortOpen(port))) {
+            port++;
           }
 
           const bin = getRcloneBinary();
@@ -2799,12 +2931,14 @@ async function resolveDirectVideoUrl(rawUrl) {
             "serve", "http", `${remoteName}:${email}`,
             "--addr", `127.0.0.1:${port}`,
             "--vfs-cache-mode", "off",
-            "--vfs-read-chunk-size", "1M",
-            "--vfs-read-chunk-size-limit", "32M",
-            "--vfs-read-ahead", "8M",
-            "--buffer-size", "8M",
-            "--transfers", "4",
-            "--checkers", "4",
+            "--vfs-read-chunk-size", "2M",
+            "--vfs-read-chunk-size-limit", "64M",
+            "--vfs-read-ahead", "32M",
+            "--buffer-size", "32M",
+            "--transfers", "8",
+            "--checkers", "8",
+            "--contimeout", "10s",
+            "--timeout", "30s",
             "--low-level-retries", "10"
           ], { stdio: "ignore", detached: true });
           proc.on("exit", () => {
@@ -2891,6 +3025,18 @@ async function resolveDirectVideoUrl(rawUrl) {
         }
         return await authenticateBlomp(cfg.email, cfg.password);
       }
+
+      // Pre-warm all saved Blomp Rclone HTTP servers at boot so Blomp movies start instantly
+      setTimeout(() => {
+        try {
+          const store = loadAllBlompConfigs();
+          for (const acct of Object.values(store.accounts || {})) {
+            if (acct?.email && acct?.password) {
+              ensureBlompRcloneHttpServer(acct.email).catch(() => {});
+            }
+          }
+        } catch {}
+      }, 1500);
 
       server.middlewares.use("/api/blomp/connect", async (req, res) => {
         res.setHeader("Content-Type", "application/json");
@@ -4536,7 +4682,10 @@ async function resolveDirectVideoUrl(rawUrl) {
         try { s.destroy(); } catch {}
       }
       if (rcloneHttpProc) { try { rcloneHttpProc.kill("SIGKILL"); } catch {} }
-      if (blompRcloneHttpProc) { try { blompRcloneHttpProc.kill("SIGKILL"); } catch {} }
+      for (const srv of blompRcloneServers.values()) {
+        if (srv?.proc) { try { srv.proc.kill("SIGKILL"); } catch {} }
+      }
+      blompRcloneServers.clear();
     } catch {}
   });
 }
@@ -4650,8 +4799,8 @@ export function startStandaloneCloudServer({ port = 3000, distDir, dataDir, reso
 
   return new Promise((resolve, reject) => {
     httpServer.on("error", (err) => {
-      if (err.code === "EADDRINUSE" && port !== 0) {
-        httpServer.listen(0, "127.0.0.1", () => {
+      if ((err.code === "EADDRINUSE" || err.code === "EACCES") && port !== 0) {
+        httpServer.listen(0, "0.0.0.0", () => {
           const addr = httpServer.address();
           activeServerOrigin = `http://127.0.0.1:${addr.port}`;
           resolve({ server: httpServer, port: addr.port, origin: activeServerOrigin });
@@ -4660,7 +4809,7 @@ export function startStandaloneCloudServer({ port = 3000, distDir, dataDir, reso
         reject(err);
       }
     });
-    httpServer.listen(port, "127.0.0.1", () => {
+    httpServer.listen(port, "0.0.0.0", () => {
       const addr = httpServer.address();
       activeServerOrigin = `http://127.0.0.1:${addr.port}`;
       resolve({ server: httpServer, port: addr.port, origin: activeServerOrigin });

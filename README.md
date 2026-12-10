@@ -1,26 +1,94 @@
 # CloudStreamX
 
-A zero-home-server personal cloud cinema streaming platform built with React, Vite, FFmpeg hardware transcoding, and direct HTTP Range streaming.
+A lightweight, personal cloud cinema streaming platform for Windows (Electron + React + Node.js) that streams movies directly from your cloud drives with GPU hardware acceleration, external `libmpv` & VLC support, and Mobile / Android TV Wi-Fi streaming.
 
-## Features
-- **Google Drive Streaming (OAuth + Rclone Engine)**: Connect your own Google account with optional personal OAuth `Client ID` & `Client Secret` for unthrottled `<5s` remote MKV seeking.
-- **Blomp Cloud Storage (OpenStack Swift API)**: Direct login with your Blomp email & password and HTTP `206` Range streaming.
-- **RAM Head+Tail Range Proxy**: Caches MKV headers and `Cues` in memory (`1 MB` head + `1 MB` tail) to cut remote seek latency from `~9.5s` down to `~1.3s`.
-- **Hardware-Accelerated FFmpeg Bridge**: Single-GPU D3D11VA decode + `h264_amf` / `libx264` transcoding with TCP backpressure pacing so CPU/GPU stay cool.
-- **Smart TMDB Metadata**: Enter your own TMDB API Key & Read Access Token to automatically match filenames to official posters, backdrops, ratings, cast, and synopses (with automatic temporary fallback when unmatched).
+---
 
-## Quick Start
+## Key Features
+
+### 1. Multi-Cloud Drive Support
+- **Google Drive (OAuth + Rclone Engine):** Connect via Rclone with optional personal Google Cloud OAuth `Client ID` & `Client Secret` for unthrottled `<5s` remote MKV seeking and instant cached folder browsing.
+- **Blomp Cloud Storage (Multi-Account OpenStack Swift + Rclone):** Connect **2 or more Blomp accounts** simultaneously. Each account gets its own Rclone Swift remote, pre-warmed HTTP server at boot, `2M` fast-start chunking (`32M` read-ahead), and `206` Range proxy.
+- **Microsoft OneDrive:** Direct Rclone integration with streaming support.
+- **TeraBox:** Connect via Alist bridge or cookie mode.
+- **WebDAV:** Connect any WebDAV media server.
+- **Edit Drive Name:** Click the **Pencil** icon on any drive card in **Cloud Drives** to give each drive a custom label (e.g., `4K Movies`, `Anime Drive`).
+- **Smart Background Sync:** Auto-sync pauses automatically while a video is playing and runs on a 5-minute cooldown so it never causes playback buffering.
+
+### 2. Built-in Player & Hardware Acceleration
+- **Shaka MSE / HTML5 Player:** Smooth seeking, watch progress auto-save, playback speed (`0.5x`–`2x`), volume boost, aspect ratio & video EQ controls, and multi-track audio/subtitle selection.
+- **Hardware-Accelerated FFmpeg Bridge:** Supports **NVIDIA NVENC (`h264_nvenc`)**, **Intel QuickSync (`h264_qsv`)**, **AMD AMF (`h264_amf`)**, **Windows D3D11VA** hardware decode, and fast `superfast` + `zerolatency` `libx264` CPU fallback.
+- **Zero-Transcode Direct Copy (`-c:v copy`):** Remuxes compatible video streams without re-encoding video frames.
+
+### 3. Fallback Players (Zero-FFmpeg GPU Decoding)
+When you want **0% FFmpeg CPU/RAM** or a file has heavy 10-bit HEVC / AV1 / Dolby AC3/DTS codecs:
+1. **External `libmpv` Player (`Play libmpv (0% FFmpeg)`):**
+   - Click **Play libmpv (0% FFmpeg)** in the top bar of the in-app player.
+   - Immediately kills any active `ffmpeg.exe` process, saves your current timestamp, and opens a standalone `mpv` window with GPU hardware decoding (`--hwdec=auto-safe`, `--profile=fast`), `200 MiB` cache (`--demuxer-max-bytes=200MiB`), and fast startup (`--cache-pause-initial=no`).
+2. **External Desktop VLC (`VLC` / `Launch in Desktop VLC Media Player`):**
+   - Launches installed `vlc.exe` with GPU hardware decoding (`--avcodec-hw=any --network-caching=3000`) and **0% FFmpeg**.
+3. **Google Drive Web Preview:**
+   - Available inside the player error/fallback panel for Google Drive files.
+
+### 4. Smart TMDB Metadata & Library UI
+- **TMDB Enrichment:** Enter your TMDB API Key / Read Access Token to automatically fetch posters, backdrops, ratings, genres, director, cast, and synopses.
+- **Fix Match:** Click **Fix Match** on any movie banner to manually search and bind the correct TMDB title.
+- **Watchlist & Continue Watching:** Tracks playback progress and saves favorites locally.
+
+---
+
+## Troubleshooting: If a Video Doesn't Play or Buffers
+
+If a movie fails to start, shows an expired link/token error, or needs a fresh scan, follow these steps in the **Cloud Drives** menu:
+
+1. **Go to `Cloud Drives`:** Click **Cloud Drives** in the top navigation bar.
+2. **Re-scan Movies:**
+   - Click **Sync Movies** on the specific drive card, **or**
+   - Click **Browse Folders** → select your folder → click **Scan** to refresh the file list and IDs.
+3. **Disconnect & Reconnect the Drive:**
+   - Click the **Trash** icon (**Disconnect Service**) on the drive card to clear stale mount processes and tokens for that drive.
+   - Click **Connect Cloud** (or **Connect Cloud Drive**) and sign in / reconnect your drive.
+4. **Purge Old Data (Full Clean Reset):**
+   - If stale tokens, old Rclone daemons, or corrupted caches persist, click **Purge Old Data** in the **Cloud Drives** header.
+   - This wipes all saved cloud tokens, `cloud_metadata` caches, `localStorage` keys, and resets background daemons so you can **Connect Cloud** from a 100% clean state.
+5. **Switch to a Fallback Player:**
+   - Inside the player, click **Play libmpv (0% FFmpeg)** in the top bar, or click the **VLC** button to play directly with GPU hardware decoding.
+
+---
+
+## Mobile & Android TV VLC Streaming (Over Wi-Fi)
+
+You can copy any movie link on your PC and stream it directly in **VLC for Android / iOS / Android TV** with **~1–5% PC CPU** (0% FFmpeg) and **~5–15% Mobile/TV CPU** (hardware decoding 10-bit HEVC & AV1):
+
+1. Keep **CloudStreamX** open on your PC.
+2. Make sure your **PC and Phone / Android TV are on the same Wi-Fi** (or connected via your Phone/PC Hotspot).
+3. Open any movie banner in CloudStreamX and click **Copy Link** (or click **Copy Stream Link** inside the player).
+   - CloudStreamX automatically generates a Wi-Fi LAN URL (`http://<PC-LAN-IP>:<PORT>/api/lan-stream?...` or direct cloud HTTPS URL).
+4. On your Phone or Android TV, open **VLC** → **More / Browse → Streams (Open Network Stream)** → paste the link → **Play**.
+
+### Wi-Fi / Firewall Checklist (If Mobile VLC Won't Connect)
+- **Windows Network Profile:** Open **Windows Settings → Network & Internet → Wi-Fi → your Wi-Fi name** and set **Network profile type** to **Private** *(Windows defaults Wi-Fi to Public, which blocks inbound connections even if Private Firewall is off)*.
+- **Windows Firewall:** Allow `CloudStreamX.exe` on **Private / Public** networks if prompted.
+- **Router AP / Client Isolation:** Make sure **AP Isolation / Client Isolation / Block Relay** is **Disabled** in your router settings (and avoid Guest Wi-Fi).
+  - *Tip if AP Isolation is locked ON:* Connect your Phone to your Fiber router Wi-Fi, turn on **Mobile Hotspot (Wi-Fi Sharing)** on your Phone, and connect your Android TV to your Phone's Hotspot.
+
+---
+
+## Development & Build
+
 ```bash
 cd frontend
 npm install
+
+# Run Vite dev server
 npm run dev
+
+# Compile Electron + Vite + Package Windows (Setup + Portable)
+npm run electron:build:win
+
+# Package Portable .exe only
+npx electron-builder --win portable
 ```
-Open `http://127.0.0.1:3000/` in your browser.
 
-## Setup
-1. Go to **Cloud Drives** → **Connect Cloud** and sign in to **Google Drive** (optionally add your personal Google Cloud OAuth Client ID & Secret for `<5s` seeks) or **Blomp**.
-2. Open **Browse Folders → Scan My Folder**, paste your **TMDB API Key / Read Access Token**, and click **Save TMDB**.
-3. Paste your Google Drive folder URL/ID and click **Scan** (or scan Blomp directly).
-
-## Security
-- Credentials, OAuth tokens, and TMDB keys are stored locally only (`cloud_metadata/` and Rclone config), ignored by `.gitignore`, and can be wiped anytime via **Purge Old Data**.
+## Security & Local Storage
+- All cloud credentials, OAuth tokens, Blomp accounts, and TMDB keys are stored **locally only** in `cloud_metadata/` and the local Rclone config (ignored by `.gitignore`), and can be wiped anytime using **Purge Old Data**.
