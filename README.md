@@ -10,7 +10,6 @@ A lightweight, personal cloud cinema streaming platform for Windows (Electron + 
 - **Google Drive (OAuth + Rclone Engine):** Connect via Rclone with optional personal Google Cloud OAuth `Client ID` & `Client Secret` for unthrottled `<5s` remote MKV seeking and instant cached folder browsing.
 - **Blomp Cloud Storage (Multi-Account OpenStack Swift + Rclone):** Connect **2 or more Blomp accounts** simultaneously. Each account gets its own Rclone Swift remote, pre-warmed HTTP server at boot, `2M` fast-start chunking (`32M` read-ahead), and `206` Range proxy.
 - **Microsoft OneDrive:** Direct Rclone integration with streaming support.
-- **TeraBox:** Connect via Alist bridge or cookie mode.
 - **WebDAV:** Connect any WebDAV media server.
 - **Edit Drive Name:** Click the **Pencil** icon on any drive card in **Cloud Drives** to give each drive a custom label (e.g., `4K Movies`, `Anime Drive`).
 - **Smart Background Sync:** Auto-sync pauses automatically while a video is playing and runs on a 5-minute cooldown so it never causes playback buffering.
@@ -34,6 +33,35 @@ When you want **0% FFmpeg CPU/RAM** or a file has heavy 10-bit HEVC / AV1 / Dolb
 - **TMDB Enrichment:** Enter your TMDB API Key / Read Access Token to automatically fetch posters, backdrops, ratings, genres, director, cast, and synopses.
 - **Fix Match:** Click **Fix Match** on any movie banner to manually search and bind the correct TMDB title.
 - **Watchlist & Continue Watching:** Tracks playback progress and saves favorites locally.
+
+---
+
+## How to Connect Different Cloud Drives
+
+Go to **Cloud Drives → Connect Cloud** (or **Connect Cloud Drive**) and choose your provider tab:
+
+### 1. Google Drive (OAuth + Rclone)
+1. Select the **Google Drive** tab.
+2. *(Optional, recommended for fastest `<5s` MKV seeking)* Enter your own Google Cloud OAuth **Client ID** (`xxxxx.apps.googleusercontent.com`) and **Client Secret** (`GOCSPX-...`).
+3. Complete the Google sign-in / Rclone authorization.
+4. Click **Browse Folders → Scan My Folder**, paste your Google Drive folder URL/ID, and click **Scan**.
+
+### 2. Blomp Cloud Storage (Single or Multiple Accounts)
+1. Select the **Blomp** tab.
+2. Enter your Blomp **Email** and **Password** and click Connect.
+3. To add a **2nd or 3rd Blomp account**, open **Connect Cloud → Blomp** again and sign in with the other Blomp email & password (each account gets its own card and Rclone Swift stream).
+4. Click **Sync Movies** or **Browse Folders** to load your videos.
+
+### 3. Microsoft OneDrive
+1. Select the **OneDrive** tab.
+2. Connect via Rclone or paste your OneDrive Bearer Token (`EwB...`) / Rclone JSON token.
+3. Click **Sync Movies** or **Browse Folders** to scan your OneDrive videos.
+
+### 4. WebDAV
+1. Select the **WebDAV** tab.
+2. Enter your WebDAV **Server URL** (e.g., `https://nas.local:5005/dav/movies`), **Username**, and **Password**, then connect.
+
+*(Tip: Click the **Pencil** icon on any connected drive card in **Cloud Drives** to rename it anytime.)*
 
 ---
 
