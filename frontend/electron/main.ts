@@ -1,10 +1,11 @@
-import { app, BrowserWindow, ipcMain, shell } from "electron";
+import { app, BrowserWindow, ipcMain, screen, shell } from "electron";
 import * as os from "os";
 import * as path from "path";
 import { pathToFileURL } from "url";
 import { fsIpcHandlers } from "./fs";
 import { registerMpvIpcHandlers, stopEmbeddedMpv } from "./mpvPlayer";
 import { registerTmdbIpcHandlers } from "./tmdb";
+import { registerUpdaterIpcHandlers } from "./updater";
 
 let activeBackendOrigin = "http://127.0.0.1:3000";
 let cleanupBackendFn: (() => void) | null = null;
@@ -32,14 +33,21 @@ app.commandLine.appendSwitch("enable-gpu-rasterization");
 app.commandLine.appendSwitch("enable-zero-copy");
 app.commandLine.appendSwitch("ignore-gpu-blocklist");
 app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
+app.commandLine.appendSwitch("force_high_performance_gpu");
 
 const isDev = process.env.NODE_ENV === "development" || !app.isPackaged;
 
 function createWindow(): void {
+  const workArea = screen.getPrimaryDisplay().workArea;
+  const targetWidth = Math.min(1600, Math.round(workArea.width * 0.92));
+  const targetHeight = Math.min(960, Math.round(workArea.height * 0.92));
+
   // Create the browser window
   const mainWindow = new BrowserWindow({
-    width: 1200,
-    height: 800,
+    width: targetWidth,
+    height: targetHeight,
+    x: workArea.x + Math.round((workArea.width - targetWidth) / 2),
+    y: workArea.y + Math.round((workArea.height - targetHeight) / 2),
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
@@ -150,8 +158,13 @@ function createWindow(): void {
 
   // Show window when ready to prevent visual flash
   mainWindow.once("ready-to-show", () => {
+    if (workArea.width <= 1920) {
+      mainWindow.maximize();
+    }
     mainWindow.show();
   });
+
+  registerUpdaterIpcHandlers(mainWindow);
 
   // Handle external links
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {

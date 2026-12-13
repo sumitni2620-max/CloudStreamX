@@ -1887,7 +1887,14 @@ async function resolveDirectVideoUrl(rawUrl) {
         return res.end(JSON.stringify(info));
       });
 
-      async function getHwEncoder() {
+      async function getHwEncoder(requestedHw = "auto") {
+        if (requestedHw === "cpu") return "libx264";
+        if (requestedHw !== "auto") {
+          const hw = await detectHostHardware();
+          if (requestedHw === "nvdec" && hw?.probedEncoders?.nvenc) return "h264_nvenc";
+          if (requestedHw === "qsv" && hw?.probedEncoders?.qsv) return "h264_qsv";
+          if (requestedHw === "amf" && hw?.probedEncoders?.amf) return "h264_amf";
+        }
         if (hwEncoderType !== null) return hwEncoderType;
         const hw = await detectHostHardware();
         if (hwEncoderType !== null) return hwEncoderType;
@@ -2075,14 +2082,21 @@ async function resolveDirectVideoUrl(rawUrl) {
           }
         }
 
-        const encoder = isDirectCopy ? null : await getHwEncoder();
+        const encoder = isDirectCopy ? null : await getHwEncoder(requestedHw);
         const useHwDecode =
           !isDirectCopy &&
           process.platform === "win32" &&
           requestedHw !== "cpu" &&
-          (encoder === "h264_amf" || encoder === "h264_nvenc" || encoder === "h264_qsv" || requestedHw === "d3d11va");
+          (encoder === "h264_amf" ||
+            encoder === "h264_nvenc" ||
+            encoder === "h264_qsv" ||
+            requestedHw === "d3d11va" ||
+            requestedHw === "nvdec");
         if (useHwDecode) {
-          if (encoder === "h264_amf") {
+          if (requestedHw === "nvdec" || encoder === "h264_nvenc") {
+            // Force NVIDIA CUDA hardware decoding so dual-GPU systems do not fall back to the integrated GPU
+            args.push("-hwaccel", "cuda");
+          } else if (encoder === "h264_amf") {
             // Pin D3D11VA decode to adapter 0 (AMD Radeon) so decode+encode stay on the same GPU
             args.push("-hwaccel", "d3d11va", "-hwaccel_device", "0");
           } else {
@@ -2446,7 +2460,10 @@ async function resolveDirectVideoUrl(rawUrl) {
               session.usedHwFallback = true;
               const swArgs = [];
               for (let i = 0; i < args.length; i++) {
-                if ((args[i] === "-hwaccel" && args[i + 1] === "d3d11va") || (args[i] === "-hwaccel_device" && args[i + 1])) {
+                if (
+                  (args[i] === "-hwaccel" && (args[i + 1] === "d3d11va" || args[i + 1] === "cuda")) ||
+                  (args[i] === "-hwaccel_device" && args[i + 1])
+                ) {
                   i++;
                   continue;
                 }

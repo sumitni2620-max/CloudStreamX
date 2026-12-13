@@ -29,7 +29,12 @@ const electronAPI: ElectronAPI = {
     ipcRenderer.invoke(channel, ...args),
   send: (channel: string, ...args: any[]) => ipcRenderer.send(channel, ...args),
   on: (channel: string, callback: (...args: any[]) => void) => {
-    const validChannels = ["update-available", "update-downloaded"];
+    const validChannels = [
+      "update-available",
+      "update-download-progress",
+      "update-downloaded",
+      "update-error",
+    ];
     if (validChannels.includes(channel)) {
       ipcRenderer.on(channel, callback);
     }

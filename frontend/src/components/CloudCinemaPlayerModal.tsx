@@ -1696,6 +1696,7 @@ export function CloudCinemaPlayerModal() {
                     title: displayTitle,
                     startSec,
                     authToken: activeToken || undefined,
+                    hw: hwSetting,
                   });
                   if (res?.ok) {
                     toast.success("External libmpv Launched (0% FFmpeg)", {

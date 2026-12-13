@@ -28,6 +28,7 @@ import { useUpdateStore } from "@/lib/stores/update.store";
 import { RefreshCw, Sparkles } from "lucide-react";
 
 export default function AppUpdatesFeature() {
+  const { toast } = useToast();
   const isElectronDesktop =
     typeof window !== "undefined" && Boolean((window as any).electronAPI);
   const {
@@ -54,9 +55,35 @@ export default function AppUpdatesFeature() {
       try {
         const state = await api.invoke("app:check-update");
         if (state?.currentVersion) setCurrentVersion(state.currentVersion);
-        if (state?.available) setAvailableUpdate(state.available);
+        if (state?.available) {
+          setAvailableUpdate(state.available);
+          toast({
+            title: `Update available: v${state.available.version}`,
+            description: "Click Download & Install to update CloudStreamX.",
+          });
+        } else {
+          setAvailableUpdate(null);
+          if (state?.error) {
+            toast({
+              title: "Update check failed",
+              description: state.error,
+              variant: "destructive",
+            });
+          } else {
+            toast({
+              title: "You're up to date",
+              description: `CloudStreamX v${state?.currentVersion || currentVersion} is the latest version.`,
+            });
+          }
+        }
         if (state?.downloaded) setDownloadedUpdate(state.downloaded);
-      } catch {}
+      } catch (err: any) {
+        toast({
+          title: "Update check failed",
+          description: err?.message || "Could not check for updates.",
+          variant: "destructive",
+        });
+      }
       setChecking(false);
     };
 
@@ -170,7 +197,6 @@ export default function AppUpdatesFeature() {
   const [isUpdating, setIsUpdating] = useState(false);
   const [downloadPercent, setDownloaderPercent] = useState(0);
   const localVersion = useAppStore((state) => state.version);
-  const { toast } = useToast();
 
   const lastUpdateQuery = useSuspenseQuery<IGithubRelease>({
     queryKey: QUERY_KEYS.LatestUpdate,

@@ -51,7 +51,8 @@ export class HardwareDetectionService {
     let cpuCores = navigator.hardwareConcurrency || 8;
     let systemMemoryGB = (navigator as any).deviceMemory || 16;
     let supportedEngines: HardwareEngineId[] | null = null;
-    const screenResolution = `${window.screen.width}x${window.screen.height}`;
+    const dpr = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
+    const screenResolution = `${Math.round(window.screen.width * dpr)}x${Math.round(window.screen.height * dpr)}`;
     const screenHz = 60; // Standard baseline
     const isElectron = typeof window !== "undefined" && !!(window as any).electronAPI;
 

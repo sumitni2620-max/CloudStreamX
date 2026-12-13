@@ -24,7 +24,7 @@ export function registerMpvIpcHandlers(
 ): void {
   ipcMain.handle(
     "mpv:play",
-    async (_event, payload: { url: string; title?: string; startSec?: number; authToken?: string }) => {
+    async (_event, payload: { url: string; title?: string; startSec?: number; authToken?: string; hw?: string }) => {
       if (!payload?.url) return { ok: false, error: "Missing stream URL" };
 
       const backendOrigin = getBackendOrigin();
@@ -43,8 +43,14 @@ export function registerMpvIpcHandlers(
       } catch {}
 
       const mpvBin = findMpvBinary();
+      const hwdecFlag =
+        payload.hw === "cpu"
+          ? "--hwdec=no"
+          : payload.hw === "nvdec"
+            ? "--hwdec=nvdec,cuda-copy,auto-safe"
+            : "--hwdec=auto-safe";
       const args = [
-        "--hwdec=auto-safe",
+        hwdecFlag,
         "--profile=fast",
         "--vo=gpu-next,gpu,direct3d",
         "--cache=yes",
