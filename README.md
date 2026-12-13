@@ -32,7 +32,7 @@ CloudStreamX is a client for your own storage. It does not provide a movie or TV
 
 | Cloud connections | Library and playback | Other ways to watch |
 | --- | --- | --- |
-| Google Drive · Blomp · OneDrive · TeraBox · WebDAV | TMDB artwork and details · search · favorites · watch progress · subtitles | Electron desktop · Capacitor Android/iOS projects · VLC over local Wi-Fi |
+| Google Drive · Blomp · OneDrive · | TMDB artwork and details · search · favorites · watch progress · subtitles | Electron desktop · Capacitor Android/iOS projects · VLC over local Wi-Fi |
 
 ## Features
 
